@@ -4,6 +4,7 @@ using UnityEngine;
 public class GrayboxCar : MonoBehaviour
 {
     private const float TopSpeed = 60f / 3.6f;
+    private const float ReverseSpeed = 15f / 3.6f;
 
     [Tooltip("Коллайдеры дороги, бордюров и земли.")]
     [SerializeField] private Collider[] groundSurfaces = new Collider[0];
@@ -41,7 +42,7 @@ public class GrayboxCar : MonoBehaviour
         Drive(vertical > 0f, vertical < 0f, steering, Time.fixedDeltaTime);
     }
 
-    private void Drive(bool throttle, bool brake, float steering, float step)
+    private void Drive(bool throttle, bool reverse, float steering, float step)
     {
         if (!ReadGround(out Vector3 normal, out Vector3 surfacePoint))
             return;
@@ -57,23 +58,33 @@ public class GrayboxCar : MonoBehaviour
 
         float targetSpeed = 0f;
         float acceleration = 2f;
-        if (throttle && !brake)
+        if (throttle || reverse)
         {
-            targetSpeed = TopSpeed;
+            targetSpeed = reverse ? -ReverseSpeed : TopSpeed;
             acceleration = TopSpeed / 7f;
         }
-        if (brake)
+        // Не принимаем небольшое смещение от столкновения за движение в другую сторону.
+        if (targetSpeed != 0f && speed * Mathf.Sign(targetSpeed) < -0.15f)
+        {
+            targetSpeed = 0f;
             acceleration = 10f;
+        }
 
         float nextSpeed = Mathf.MoveTowards(speed, targetSpeed, acceleration * step);
         float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, 14f * step);
         float heightSpeed = FollowRoadHeight(normal, surfacePoint, step);
         body.linearVelocity = forward * nextSpeed + right * nextSideSpeed + normal * heightSpeed;
 
-        // На высокой скорости руль поворачивает плавнее. При стоянке поворота нет.
+        // С газом можно повернуть руль даже после полной остановки у препятствия.
         float turnRate = Mathf.Lerp(85f, 45f, Mathf.Abs(speed) / TopSpeed);
-        float moving = Mathf.InverseLerp(0.3f, 2f, Mathf.Abs(speed));
-        forward = Quaternion.AngleAxis(steering * turnRate * moving * step, normal) * forward;
+        float steeringStrength = Mathf.InverseLerp(0.3f, 2f, Mathf.Abs(speed));
+        float direction = Mathf.Sign(speed);
+        if (targetSpeed != 0f)
+        {
+            steeringStrength = Mathf.Max(steeringStrength, 0.45f);
+            direction = Mathf.Sign(targetSpeed);
+        }
+        forward = Quaternion.AngleAxis(steering * turnRate * steeringStrength * direction * step, normal) * forward;
         body.MoveRotation(Quaternion.LookRotation(
             Vector3.ProjectOnPlane(forward, smoothedNormal), smoothedNormal));
     }
