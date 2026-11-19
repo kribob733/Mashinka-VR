@@ -1,10 +1,16 @@
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
-public class GrayboxCar : MonoBehaviour
+public class Vodila : MonoBehaviour
 {
-    private const float TopSpeed = 60f / 3.6f;
+    private const float TopSpeed = 70f / 3.6f;
+    private const float BoostSpeed = 95f / 3.6f;
+    private const float BoostDuration = 2f;
+    private const float CaramelSpeed = 6f / 3.6f;
+    private const float DriftStartSpeed = 40f / 3.6f;
+    private const float AccelerationTime = 4f;
     private const float ReverseSpeed = 15f / 3.6f;
+    private const float ReverseAccelerationTime = 1.75f;
 
     [Tooltip("Коллайдеры дороги, бордюров и земли.")]
     [SerializeField] private Collider[] groundSurfaces = new Collider[0];
@@ -14,6 +20,10 @@ public class GrayboxCar : MonoBehaviour
     private Vector3 smoothedNormal;
     private Vector3[] probeOffsets;
     private Vector3[] groundPoints = new Vector3[4];
+    private bool touchesCaramel;
+    private zanos touchedIce;
+    private float iceTime;
+    private float boostTimeRemaining;
 
     private void Awake()
     {
@@ -42,8 +52,38 @@ public class GrayboxCar : MonoBehaviour
         Drive(vertical > 0f, vertical < 0f, steering, Time.fixedDeltaTime);
     }
 
+    internal void TouchCaramel()
+    {
+        touchesCaramel = true;
+    }
+
+    internal void StartBoost()
+    {
+        boostTimeRemaining = BoostDuration;
+    }
+
+    internal void TouchIce(zanos ice)
+    {
+        touchedIce = ice;
+    }
+
     private void Drive(bool throttle, bool reverse, float steering, float step)
     {
+        zanos ice = touchesCaramel ? null : touchedIce;
+        touchedIce = null;
+        if (ice == null)
+            iceTime = 0f;
+        boostTimeRemaining = Mathf.Max(0f, boostTimeRemaining - step);
+        bool boosting = boostTimeRemaining > 0f && !reverse && !touchesCaramel;
+
+        // Клякса отмечает контакт заново на каждом шаге физики.
+        float speedLimit = boosting ? BoostSpeed : TopSpeed;
+        if (touchesCaramel)
+            speedLimit = CaramelSpeed;
+        else if (ice != null)
+            speedLimit *= ice.SpeedMultiplier;
+        touchesCaramel = false;
+
         if (!ReadGround(out Vector3 normal, out Vector3 surfacePoint))
             return;
 
@@ -58,10 +98,15 @@ public class GrayboxCar : MonoBehaviour
 
         float targetSpeed = 0f;
         float acceleration = 2f;
-        if (throttle || reverse)
+        if (boosting)
         {
-            targetSpeed = reverse ? -ReverseSpeed : TopSpeed;
-            acceleration = TopSpeed / 7f;
+            targetSpeed = speedLimit;
+            acceleration = 80f;
+        }
+        else if (throttle || reverse)
+        {
+            targetSpeed = reverse ? -Mathf.Min(ReverseSpeed, speedLimit) : speedLimit;
+            acceleration = reverse ? ReverseSpeed / ReverseAccelerationTime : TopSpeed / AccelerationTime;
         }
         // Не принимаем небольшое смещение от столкновения за движение в другую сторону.
         if (targetSpeed != 0f && speed * Mathf.Sign(targetSpeed) < -0.15f)
@@ -70,10 +115,21 @@ public class GrayboxCar : MonoBehaviour
             acceleration = 10f;
         }
 
+        // Чем выше скорость и сильнее поворот, тем медленнее гасится боковое скольжение.
+        float drift = Mathf.InverseLerp(DriftStartSpeed, TopSpeed, speed) * Mathf.Abs(steering);
+        float grip = Mathf.Lerp(14f, 9f, drift);
+        float sidePush = 0f;
+        if (ice != null)
+        {
+            grip = ice.Grip;
+            steering = ice.SteerOnIce(steering, iceTime, speed, out sidePush);
+            iceTime += step;
+        }
         float nextSpeed = Mathf.MoveTowards(speed, targetSpeed, acceleration * step);
-        float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, 14f * step);
+        float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, grip * step) + sidePush * step;
+        Vector3 roadVelocity = Vector3.ClampMagnitude(forward * nextSpeed + right * nextSideSpeed, speedLimit);
         float heightSpeed = FollowRoadHeight(normal, surfacePoint, step);
-        body.linearVelocity = forward * nextSpeed + right * nextSideSpeed + normal * heightSpeed;
+        body.linearVelocity = roadVelocity + normal * heightSpeed;
 
         // С газом можно повернуть руль даже после полной остановки у препятствия.
         float turnRate = Mathf.Lerp(85f, 45f, Mathf.Abs(speed) / TopSpeed);
