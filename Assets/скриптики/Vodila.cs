@@ -48,11 +48,13 @@ public class Vodila : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // Стандартные оси Unity уже поддерживают WASD и стрелки.
-        float vertical = Input.GetAxisRaw("Vertical");
-        float steering = Input.GetAxisRaw("Horizontal");
+        // Без руля машина получает нулевой ввод.
+        float vertical = 0f;
+        float steering = 0f;
         float brake = 0f;
         var wheel = LogitechG29.Runtime.LogitechG29.Current;
+        if (wheel == null && LogitechG29.Runtime.LogitechG29.All.Count > 0)
+            wheel = LogitechG29.Runtime.LogitechG29.All[0];
         if (wheel != null && wheel.added)
         {
             steering = wheel.Steering.ReadValue();

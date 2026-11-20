@@ -136,6 +136,7 @@ namespace LogitechG29.Runtime
         {
             base.OnAdded();
             sAllMyDevices.Add(this);
+            Debug.Log("Mashinka: руль Logitech G29 подключён.");
         }
 
         protected override void OnRemoved()
@@ -197,8 +198,6 @@ namespace LogitechG29.Runtime
                 "Logitech G29 Racing Wheel",
                 new InputDeviceMatcher()
                     .WithInterface("HID")
-                    .WithManufacturer("Logitech")
-                    .WithProduct("G29 Driving Force Racing Wheel")
                     .WithCapability("vendorId", 0x46D)
                     .WithCapability("productId", 0xC24F)
                     .WithCapability("usagePage", 1)
