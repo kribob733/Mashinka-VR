@@ -15,6 +15,7 @@ public class Vodila : MonoBehaviour
     [Tooltip("Коллайдеры дороги, бордюров и земли.")]
     [SerializeField] private Collider[] groundSurfaces = new Collider[0];
 
+    private WheelInput wheelInput;
     private Platforma platform;
     private Rigidbody body;
     private BoxCollider chassis;
@@ -28,6 +29,7 @@ public class Vodila : MonoBehaviour
 
     private void Awake()
     {
+        wheelInput = GetComponent<WheelInput>() ?? gameObject.AddComponent<WheelInput>();
         platform = GetComponent<Platforma>();
         body = GetComponent<Rigidbody>();
         chassis = GetComponent<BoxCollider>();
@@ -61,6 +63,12 @@ public class Vodila : MonoBehaviour
             vertical = Mathf.Max(0f, wheel.Throttle.ReadValue() - 0.03f) / 0.97f;
             brake = Mathf.Max(0f, wheel.Brake.ReadValue() - 0.03f) / 0.97f;
             if (wheel.Shifter7.isPressed) vertical = -vertical;
+        }
+        if (wheelInput.Read(out float turn, out float gas, out float stop))
+        {
+            steering = turn;
+            vertical = gas;
+            brake = stop;
         }
         Drive(vertical, brake, steering, Time.fixedDeltaTime);
     }
