@@ -26,7 +26,10 @@ public class WheelInput : MonoBehaviour
     readonly Dictionary<string, IntPtr> devices = new Dictionary<string, IntPtr>();
     readonly List<Axis> neutral = new List<Axis>();
     Profile profile;
+    bool steeringOnly;
     int step = -1;
+    static bool Same(Axis a, Axis b) => a != null && b != null && a.device == b.device && a.index == b.index;
+    bool HasConflict() => Same(profile.axes[0],profile.axes[1]) || Same(profile.axes[0],profile.axes[2]);
     bool initialized;
     string message;
     static readonly string[] prompts = {"Поставьте руль прямо и отпустите педали", "Поверните руль до упора вправо и удерживайте", "Верните руль в центр и полностью нажмите только газ", "Отпустите газ и полностью нажмите только тормоз"};
@@ -37,6 +40,7 @@ public class WheelInput : MonoBehaviour
         if (!initialized) { Debug.LogWarning("Не удалось открыть ввод SDL."); return; }
         Scan();
         profile = JsonUtility.FromJson<Profile>(PlayerPrefs.GetString(Key,"{}"));
+        if (Ready() && HasConflict()) { steeringOnly = true; step = 0; }
         if (!Ready() && devices.Count > 0 && LogitechG29.Runtime.LogitechG29.Current == null) step = 0;
     }
 
@@ -63,7 +67,7 @@ public class WheelInput : MonoBehaviour
         SDL_PumpEvents();
         SDL_JoystickUpdate();
         SDL_FlushEvents(0x600,0x6ff);
-        if (Input.GetKeyDown(KeyCode.F2)) { Scan(); step = 0; message = ""; }
+        if (Input.GetKeyDown(KeyCode.F2)) { steeringOnly=false; Scan(); step = 0; message = ""; }
     }
 
     bool Ready()
@@ -87,6 +91,7 @@ public class WheelInput : MonoBehaviour
         turn=gas=brake=0f;
         if (step>=0) return true;
         if (!Ready()) return false;
+        if (HasConflict()) { steeringOnly=true; step=0; return true; }
         turn=Value(0); gas=Mathf.Max(0,Value(1)); brake=Mathf.Max(0,Value(2));
         return true;
     }
@@ -102,7 +107,7 @@ public class WheelInput : MonoBehaviour
                 for(int i=0;i<SDL_JoystickNumAxes(pair.Value);i++)
                     neutral.Add(new Axis {device=pair.Key,index=i,rest=SDL_JoystickGetAxis(pair.Value,i)});
             if(neutral.Count==0) {message="Оси не обнаружены. Проверьте устройства в joy.cpl.";return;}
-            profile=new Profile();
+            if (!steeringOnly) profile=new Profile();
         }
         else
         {
@@ -110,6 +115,7 @@ public class WheelInput : MonoBehaviour
             Axis chosen=null;
             foreach(var a in neutral)
             {
+                if (step==1 && steeringOnly && (Same(a,profile.axes[1]) || Same(a,profile.axes[2]))) continue;
                 var h=devices[a.device];
                 if(SDL_JoystickGetAttached(h)==0) continue;
                 int value=SDL_JoystickGetAxis(h,a.index);
@@ -119,13 +125,20 @@ public class WheelInput : MonoBehaviour
                 chosen=new Axis {device=a.device,index=a.index,rest=a.rest,end=value};
             }
             if(chosen==null) { message="Движение оси не обнаружено. Удерживайте положение и повторите.";return;}
+            if (step>1 && Same(chosen,profile.axes[0]))
+            {
+                message="Эта ось уже назначена рулю. Отпустите педали, выровняйте руль и повторите. F2 — начать заново.";
+                return;
+            }
             profile.axes[step-1]=chosen;
         }
         message="";
-        if (++step==4)
+        step++;
+        if (step==4 || (steeringOnly && step==2))
         {
             PlayerPrefs.SetString(Key,JsonUtility.ToJson(profile));
             PlayerPrefs.Save();
+            steeringOnly=false;
             step=-1;
         }
     }
@@ -136,6 +149,7 @@ public class WheelInput : MonoBehaviour
         GUILayout.BeginArea(new Rect(18,18,540,230),GUI.skin.box);
         GUILayout.Label("Настройка руля и педалей");
         GUILayout.Label(string.Join(", ",devices.Keys));
+        if (steeringOnly) GUILayout.Label("Исправление оси руля. Настройки педалей сохранены.");
         GUILayout.Label(prompts[step]);
         if(GUILayout.Button("Запомнить положение")) Capture();
         GUILayout.Label(message);
