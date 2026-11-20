@@ -6,8 +6,11 @@ public class brbrbrbr : MonoBehaviour
     private void OnTriggerEnter(Collider other)
     {
         Rigidbody body = other.attachedRigidbody;
-        if (body != null && body.TryGetComponent<Vodila>(out _))
+        if (body != null && body.TryGetComponent<Vodila>(out var car))
+        {
+            car.GetComponent<Platforma>().Rock();
             Debug.Log("вибрация!", this);
+        }
     }
 }
 

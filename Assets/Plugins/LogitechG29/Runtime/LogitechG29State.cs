@@ -114,15 +114,15 @@ namespace LogitechG29.Runtime
 
         [InputControl(name = "throttleAxis", displayName = "Throttle Axis", layout = "Axis",
             shortDisplayName = "throttle", offset = 7,
-            parameters = "normalize=true,normalizeMin=1,normalizeMax=0,normalizeZero=0.5")]
+            format = "BYTE", defaultState = 255, processors = "oneMinus")]
         public byte Throttle;
 
         [InputControl(name = "brakeAxis", displayName = "Brake Axis", layout = "Axis", shortDisplayName = "brake",
-            offset = 8, parameters = "normalize=true,normalizeMin=1,normalizeMax=0,normalizeZero=0.5")]
+            offset = 8, format = "BYTE", defaultState = 255, processors = "oneMinus")]
         public byte Brake;
 
         [InputControl(name = "clutchAxis", displayName = "Clutch Axis", layout = "Axis", shortDisplayName = "clutch",
-            offset = 9, parameters = "normalize=true,normalizeMin=1,normalizeMax=0,normalizeZero=0.5")]
+            offset = 9, format = "BYTE", defaultState = 255, processors = "oneMinus")]
         public byte Clutch;
 
         public FourCC format => KFormat;

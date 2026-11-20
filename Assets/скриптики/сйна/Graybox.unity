@@ -1745,6 +1745,18 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2848497359697949026, guid: 7a55120804065ed439b640954cdef894, type: 3}
   m_PrefabInstance: {fileID: 85715956}
   m_PrefabAsset: {fileID: 0}
+--- !u!114 &87501782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 87501778}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f9aab05d5234fa9befc6fcb60952098, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::SeatedVR
 --- !u!1 &87501778
 GameObject:
   m_ObjectHideFlags: 0
@@ -1756,6 +1768,7 @@ GameObject:
   - component: {fileID: 87501779}
   - component: {fileID: 87501781}
   - component: {fileID: 87501780}
+  - component: {fileID: 87501782}
   m_Layer: 0
   m_Name: "\u041A\u0430\u043C\u0435\u0440\u0430 \u0432\u043E\u0434\u0438\u0442\u0435\u043B\u044F"
   m_TagString: MainCamera
@@ -26543,6 +26556,18 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1019228777}
   m_Mesh: {fileID: 10202, guid: 0000000000000000e000000000000000, type: 0}
+--- !u!114 &1019998620
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1019998613}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a92b1d4f2fca45b9a01dd8c88ac559b8, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: Assembly-CSharp::Platforma
 --- !u!1 &1019998613
 GameObject:
   m_ObjectHideFlags: 0
@@ -26557,6 +26582,7 @@ GameObject:
   - component: {fileID: 1019998614}
   - component: {fileID: 1019998618}
   - component: {fileID: 1019998619}
+  - component: {fileID: 1019998620}
   m_Layer: 0
   m_Name: Car
   m_TagString: Untagged
@@ -26683,7 +26709,6 @@ MonoBehaviour:
   - {fileID: 1541175575}
   - {fileID: 1364545566}
   - {fileID: 84554308}
-  sendImpactToPlatform: 0
 --- !u!4 &1021170716 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 7424104876507039704, guid: 3f38b0847f479df47aef6b2af5782d5c, type: 3}

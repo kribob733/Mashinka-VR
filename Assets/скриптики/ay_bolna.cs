@@ -1,7 +1,5 @@
 using UnityEngine;
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-using _4DOF;
-#endif
+
 
 [RequireComponent(typeof(Vodila))]
 public class ay_bolna : MonoBehaviour
@@ -16,37 +14,7 @@ public class ay_bolna : MonoBehaviour
     private float peakPitch;
     private float impactTime = EndTime;
 
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-    [Tooltip("Включает отправку удара в X-DOF. В сцене должен работать только один отправитель.")]
-    [SerializeField] private bool sendImpactToPlatform;
-    private MotionTelemetrySender sender;
-
-    private void OnEnable()
-    {
-        if (sendImpactToPlatform)
-        {
-            sender = new MotionTelemetrySender();
-            sender.Start();
-        }
-    }
-
-    private void OnDisable()
-    {
-        impactTime = EndTime;
-        sender?.Dispose();
-        sender = null;
-    }
-#endif
-
-    private void Update()
-    {
-        float pitch = AdvanceImpact(Time.unscaledDeltaTime);
-#if UNITY_EDITOR_WIN || UNITY_STANDALONE_WIN
-        sender?.Data.Set(pitch, 0f, 0f, 0f, 0f, 0f);
-#endif
-    }
-
-    private float AdvanceImpact(float step)
+    internal float AdvanceImpact(float step)
     {
         impactTime = Mathf.Min(impactTime + step, EndTime);
         float attack = Mathf.Clamp01(impactTime / AttackTime);

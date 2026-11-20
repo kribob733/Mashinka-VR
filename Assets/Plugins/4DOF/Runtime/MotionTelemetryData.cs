@@ -20,6 +20,7 @@ namespace _4DOF
         /// <summary>Количество каналов телеметрии.</summary>
         public const int ChannelCount = 6;
 
+        private int _lastUpdate;
         private readonly object _lock = new object();
         private readonly double[] _values = new double[ChannelCount];
 
@@ -46,6 +47,7 @@ namespace _4DOF
         {
             lock (_lock)
             {
+                _lastUpdate = System.Environment.TickCount;
                 _values[0] = pitch;
                 _values[1] = roll;
                 _values[2] = yaw;
@@ -69,7 +71,11 @@ namespace _4DOF
         {
             lock (_lock)
             {
-                System.Array.Copy(_values, buffer, ChannelCount);
+                // Зависшая игра не должна удерживать последнее положение.
+                if (unchecked((uint)(System.Environment.TickCount - _lastUpdate)) > 250u)
+                    System.Array.Clear(buffer, 0, ChannelCount);
+                else
+                    System.Array.Copy(_values, buffer, ChannelCount);
             }
         }
 
@@ -94,6 +100,7 @@ namespace _4DOF
         {
             lock (_lock)
             {
+                _lastUpdate = System.Environment.TickCount;
                 _values[index] = value;
             }
         }

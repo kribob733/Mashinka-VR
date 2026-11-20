@@ -15,6 +15,7 @@ public class Vodila : MonoBehaviour
     [Tooltip("Коллайдеры дороги, бордюров и земли.")]
     [SerializeField] private Collider[] groundSurfaces = new Collider[0];
 
+    private Platforma platform;
     private Rigidbody body;
     private BoxCollider chassis;
     private Vector3 smoothedNormal;
@@ -27,6 +28,7 @@ public class Vodila : MonoBehaviour
 
     private void Awake()
     {
+        platform = GetComponent<Platforma>();
         body = GetComponent<Rigidbody>();
         chassis = GetComponent<BoxCollider>();
         body.constraints = RigidbodyConstraints.FreezeRotation;
@@ -49,7 +51,16 @@ public class Vodila : MonoBehaviour
         // Стандартные оси Unity уже поддерживают WASD и стрелки.
         float vertical = Input.GetAxisRaw("Vertical");
         float steering = Input.GetAxisRaw("Horizontal");
-        Drive(vertical > 0f, vertical < 0f, steering, Time.fixedDeltaTime);
+        float brake = 0f;
+        var wheel = LogitechG29.Runtime.LogitechG29.Current;
+        if (wheel != null && wheel.added)
+        {
+            steering = wheel.Steering.ReadValue();
+            vertical = Mathf.Max(0f, wheel.Throttle.ReadValue() - 0.03f) / 0.97f;
+            brake = Mathf.Max(0f, wheel.Brake.ReadValue() - 0.03f) / 0.97f;
+            if (wheel.Shifter7.isPressed) vertical = -vertical;
+        }
+        Drive(vertical, brake, steering, Time.fixedDeltaTime);
     }
 
     internal void TouchCaramel()
@@ -67,14 +78,16 @@ public class Vodila : MonoBehaviour
         touchedIce = ice;
     }
 
-    private void Drive(bool throttle, bool reverse, float steering, float step)
+    private void Drive(float pedal, float brake, float steering, float step)
     {
+        bool reverse = pedal < 0f;
+        bool caramel = touchesCaramel;
         zanos ice = touchesCaramel ? null : touchedIce;
         touchedIce = null;
         if (ice == null)
             iceTime = 0f;
         boostTimeRemaining = Mathf.Max(0f, boostTimeRemaining - step);
-        bool boosting = boostTimeRemaining > 0f && !reverse && !touchesCaramel;
+        bool boosting = boostTimeRemaining > 0f && brake == 0f && !reverse && !touchesCaramel;
 
         // Клякса отмечает контакт заново на каждом шаге физики.
         float speedLimit = boosting ? BoostSpeed : TopSpeed;
@@ -85,7 +98,10 @@ public class Vodila : MonoBehaviour
         touchesCaramel = false;
 
         if (!ReadGround(out Vector3 normal, out Vector3 surfacePoint))
+        {
+            platform.NoGround();
             return;
+        }
 
         smoothedNormal = Vector3.Lerp(smoothedNormal, normal, step * 8f).normalized;
 
@@ -103,10 +119,14 @@ public class Vodila : MonoBehaviour
             targetSpeed = speedLimit;
             acceleration = 80f;
         }
-        else if (throttle || reverse)
+        else if (brake > 0f)
+        {
+            acceleration = 10f * brake;
+        }
+        else if (pedal != 0f)
         {
             targetSpeed = reverse ? -Mathf.Min(ReverseSpeed, speedLimit) : speedLimit;
-            acceleration = reverse ? ReverseSpeed / ReverseAccelerationTime : TopSpeed / AccelerationTime;
+            acceleration = Mathf.Abs(pedal) * (reverse ? ReverseSpeed / ReverseAccelerationTime : TopSpeed / AccelerationTime);
         }
         // Не принимаем небольшое смещение от столкновения за движение в другую сторону.
         if (targetSpeed != 0f && speed * Mathf.Sign(targetSpeed) < -0.15f)
@@ -129,6 +149,7 @@ public class Vodila : MonoBehaviour
         float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, grip * step) + sidePush * step;
         Vector3 roadVelocity = Vector3.ClampMagnitude(forward * nextSpeed + right * nextSideSpeed, speedLimit);
         float heightSpeed = FollowRoadHeight(normal, surfacePoint, step);
+        platform.Send((nextSpeed - speed) / step, steering, speed, boosting, caramel, sidePush, step);
         body.linearVelocity = roadVelocity + normal * heightSpeed;
 
         // С газом можно повернуть руль даже после полной остановки у препятствия.

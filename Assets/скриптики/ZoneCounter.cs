@@ -33,7 +33,10 @@ public class ZoneCounter : MonoBehaviour
             finishBarrier.enabled = false;
 
         if (zonesPassed == 4)
+        {
+            GetComponent<Platforma>().Finish();
             Debug.Log("победа!");
+        }
     }
 }
 

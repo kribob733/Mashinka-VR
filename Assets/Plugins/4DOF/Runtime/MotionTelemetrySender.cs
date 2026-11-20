@@ -57,13 +57,31 @@ namespace _4DOF
             }
 
             _running = false;
-            _thread.Join(SendIntervalMs * 10);
+            _thread.Join();
             _thread = null;
         }
 
         public void Dispose() => Stop();
 
         private void Loop()
+        {
+            try
+            {
+                using var owner = new Mutex(true, MapName + "_MashinkaWriter", out bool firstWriter);
+                if (!firstWriter)
+                {
+                    UnityEngine.Debug.LogWarning("Другой экземпляр игры уже отправляет данные в X-DOF.");
+                    return;
+                }
+                WriteFrames();
+            }
+            catch (Exception error)
+            {
+                UnityEngine.Debug.LogWarning("Отправка X-DOF остановлена: " + error.Message);
+            }
+        }
+
+        private void WriteFrames()
         {
             var buffer = new double[MotionTelemetryData.ChannelCount];
             var size = sizeof(double) * MotionTelemetryData.ChannelCount;
