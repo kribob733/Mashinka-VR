@@ -89,9 +89,9 @@ public class WheelInput : MonoBehaviour
     public bool Read(out float turn,out float gas,out float brake)
     {
         turn=gas=brake=0f;
-        if (step>=0) return true;
+        if (step>=0) return false;
         if (!Ready()) return false;
-        if (HasConflict()) { steeringOnly=true; step=0; return true; }
+        if (HasConflict()) { steeringOnly=true; step=0; return false; }
         turn=Value(0); gas=Mathf.Max(0,Value(1)); brake=Mathf.Max(0,Value(2));
         return true;
     }
