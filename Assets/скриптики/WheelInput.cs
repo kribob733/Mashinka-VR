@@ -29,7 +29,8 @@ public class WheelInput : MonoBehaviour
     bool steeringOnly;
     int step = -1;
     static bool Same(Axis a, Axis b) => a != null && b != null && a.device == b.device && a.index == b.index;
-    bool HasConflict() => Same(profile.axes[0],profile.axes[1]) || Same(profile.axes[0],profile.axes[2]);
+    bool PedalsShareAxis() => Same(profile.axes[1], profile.axes[2]);
+    bool HasConflict() => Same(profile.axes[0],profile.axes[1]) || Same(profile.axes[0],profile.axes[2]) || PedalsShareAxis();
     bool initialized;
     string message;
     static readonly string[] prompts = {"Поставьте руль прямо и отпустите педали", "Поверните руль до упора вправо и удерживайте", "Верните руль в центр и полностью нажмите только газ", "Отпустите газ и полностью нажмите только тормоз"};
@@ -40,7 +41,7 @@ public class WheelInput : MonoBehaviour
         if (!initialized) { Debug.LogWarning("Не удалось открыть ввод SDL."); return; }
         Scan();
         profile = JsonUtility.FromJson<Profile>(PlayerPrefs.GetString(Key,"{}"));
-        if (Ready() && HasConflict()) { steeringOnly = true; step = 0; }
+        if (Ready() && HasConflict()) BeginConflictRepair();
         if (!Ready() && devices.Count > 0 && LogitechG29.Runtime.LogitechG29.Current == null) step = 0;
     }
 
@@ -68,6 +69,13 @@ public class WheelInput : MonoBehaviour
         SDL_JoystickUpdate();
         SDL_FlushEvents(0x600,0x6ff);
         if (Input.GetKeyDown(KeyCode.F2)) { steeringOnly=false; Scan(); step = 0; message = ""; }
+        else if (step >= 0 && Input.GetKeyDown(KeyCode.Return)) Capture();
+    }
+
+    void BeginConflictRepair()
+    {
+        steeringOnly = !PedalsShareAxis();
+        step = 0;
     }
 
     bool Ready()
@@ -91,7 +99,7 @@ public class WheelInput : MonoBehaviour
         turn=gas=brake=0f;
         if (step>=0) return false;
         if (!Ready()) return false;
-        if (HasConflict()) { steeringOnly=true; step=0; return false; }
+        if (HasConflict()) { BeginConflictRepair(); return false; }
         turn=Value(0); gas=Mathf.Max(0,Value(1)); brake=Mathf.Max(0,Value(2));
         return true;
     }
@@ -116,6 +124,8 @@ public class WheelInput : MonoBehaviour
             foreach(var a in neutral)
             {
                 if (step==1 && steeringOnly && (Same(a,profile.axes[1]) || Same(a,profile.axes[2]))) continue;
+                if (step > 1 && Same(a, profile.axes[0])) continue;
+                if (step == 3 && Same(a, profile.axes[1])) continue;
                 var h=devices[a.device];
                 if(SDL_JoystickGetAttached(h)==0) continue;
                 int value=SDL_JoystickGetAxis(h,a.index);
@@ -124,10 +134,9 @@ public class WheelInput : MonoBehaviour
                 largest=delta;
                 chosen=new Axis {device=a.device,index=a.index,rest=a.rest,end=value};
             }
-            if(chosen==null) { message="Движение оси не обнаружено. Удерживайте положение и повторите.";return;}
-            if (step>1 && Same(chosen,profile.axes[0]))
+            if (chosen == null)
             {
-                message="Эта ось уже назначена рулю. Отпустите педали, выровняйте руль и повторите. F2 — начать заново.";
+                message = "Свободная ось не обнаружена. Проверьте, что руль, газ и тормоз видны как отдельные оси в joy.cpl.";
                 return;
             }
             profile.axes[step-1]=chosen;
@@ -151,7 +160,7 @@ public class WheelInput : MonoBehaviour
         GUILayout.Label(string.Join(", ",devices.Keys));
         if (steeringOnly) GUILayout.Label("Исправление оси руля. Настройки педалей сохранены.");
         GUILayout.Label(prompts[step]);
-        if(GUILayout.Button("Запомнить положение")) Capture();
+        if(GUILayout.Button("Запомнить положение (Enter)")) Capture();
         GUILayout.Label(message);
         GUILayout.EndArea();
     }

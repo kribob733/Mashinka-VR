@@ -88,6 +88,7 @@ namespace _4DOF
 
             using var file = MemoryMappedFile.CreateOrOpen(MapName, size);
             using var accessor = file.CreateViewAccessor(0, size);
+            UnityEngine.Debug.Log("X-DOF: открыт канал телеметрии " + MapName);
 
             while (_running)
             {
