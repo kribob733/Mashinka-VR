@@ -50,27 +50,8 @@ public class Vodila : MonoBehaviour
 
     private void FixedUpdate()
     {
-        // Без руля машина получает нулевой ввод.
-        float vertical = 0f;
-        float steering = 0f;
-        float brake = 0f;
-        var wheel = LogitechG29.Runtime.LogitechG29.Current;
-        if (wheel == null && LogitechG29.Runtime.LogitechG29.All.Count > 0)
-            wheel = LogitechG29.Runtime.LogitechG29.All[0];
-        if (wheel != null && wheel.added)
-        {
-            steering = wheel.Steering.ReadValue();
-            vertical = Mathf.Max(0f, wheel.Throttle.ReadValue() - 0.03f) / 0.97f;
-            brake = Mathf.Max(0f, wheel.Brake.ReadValue() - 0.03f) / 0.97f;
-            if (wheel.Shifter7.isPressed) vertical = -vertical;
-        }
-        if (wheelInput.Read(out float turn, out float gas, out float stop))
-        {
-            steering = turn;
-            vertical = gas;
-            brake = stop;
-        }
-        Drive(vertical, brake, steering, Time.fixedDeltaTime);
+        wheelInput.Read(out float steering, out float gas, out float brake);
+        Drive(gas, brake, steering, Time.fixedDeltaTime);
     }
 
     internal void TouchCaramel()
@@ -163,12 +144,12 @@ public class Vodila : MonoBehaviour
         body.linearVelocity = roadVelocity + normal * heightSpeed;
 
         // С газом можно повернуть руль даже после полной остановки у препятствия.
-        float turnRate = Mathf.Lerp(85f, 45f, Mathf.Abs(speed) / TopSpeed);
-        float steeringStrength = Mathf.InverseLerp(0.3f, 2f, Mathf.Abs(speed));
+        float turnRate = Mathf.Lerp(105f, 55f, Mathf.Abs(speed) / TopSpeed);
+        float steeringStrength = Mathf.InverseLerp(0.15f, 1.5f, Mathf.Abs(speed));
         float direction = Mathf.Sign(speed);
         if (targetSpeed != 0f)
         {
-            steeringStrength = Mathf.Max(steeringStrength, 0.45f);
+            steeringStrength = Mathf.Max(steeringStrength, 0.6f);
             direction = Mathf.Sign(targetSpeed);
         }
         forward = Quaternion.AngleAxis(steering * turnRate * steeringStrength * direction * step, normal) * forward;

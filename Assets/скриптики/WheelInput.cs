@@ -16,6 +16,7 @@ public class WheelInput : MonoBehaviour
     [DllImport(Lib)] static extern void SDL_JoystickClose(IntPtr device);
     [DllImport(Lib)] static extern int SDL_JoystickGetAttached(IntPtr device);
     [DllImport(Lib)] static extern IntPtr SDL_JoystickName(IntPtr device);
+    [DllImport(Lib)] static extern ushort SDL_JoystickGetVendor(IntPtr device);
     [DllImport(Lib)] static extern int SDL_JoystickNumAxes(IntPtr device);
     [DllImport(Lib)] static extern short SDL_JoystickGetAxis(IntPtr device, int axis);
     [DllImport(Lib)] static extern void SDL_JoystickUpdate();
@@ -42,7 +43,7 @@ public class WheelInput : MonoBehaviour
         Scan();
         profile = JsonUtility.FromJson<Profile>(PlayerPrefs.GetString(Key,"{}"));
         if (Ready() && HasConflict()) BeginConflictRepair();
-        if (!Ready() && devices.Count > 0 && LogitechG29.Runtime.LogitechG29.Current == null) step = 0;
+        if (!Ready() && devices.Count > 0) step = 0;
     }
 
     void Scan()
@@ -55,6 +56,12 @@ public class WheelInput : MonoBehaviour
             var handle = SDL_JoystickOpen(i);
             if (handle == IntPtr.Zero) continue;
             string name = Marshal.PtrToStringUTF8(SDL_JoystickName(handle)) ?? "USB";
+            // SDL видит устройства напрямую, даже без фирменного плагина.
+            if (SDL_JoystickGetVendor(handle) == 0x046d || name.IndexOf("Logitech", StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                SDL_JoystickClose(handle);
+                continue;
+            }
             string id = name;
             for (int n=2; devices.ContainsKey(id); n++) id = name + " #" + n;
             devices.Add(id,handle);
@@ -94,14 +101,16 @@ public class WheelInput : MonoBehaviour
         return Mathf.Abs(v)<0.025f ? 0f : Mathf.Clamp(v,-1f,1f);
     }
 
-    public bool Read(out float turn,out float gas,out float brake)
+    public void Read(out float turn,out float gas,out float brake)
     {
         turn=gas=brake=0f;
-        if (step>=0) return false;
-        if (!Ready()) return false;
-        if (HasConflict()) { BeginConflictRepair(); return false; }
-        turn=Value(0); gas=Mathf.Max(0,Value(1)); brake=Mathf.Max(0,Value(2));
-        return true;
+        if (step >= 0 || !Ready()) return;
+        if (HasConflict()) { BeginConflictRepair(); return; }
+        turn = Value(0);
+        // Усиливаем отклик возле центра, сохраняя полный диапазон оси.
+        turn *= 1.7f - 0.7f * Mathf.Abs(turn);
+        gas = Mathf.Max(0f, Value(1));
+        brake = Mathf.Max(0f, Value(2));
     }
 
     void Capture()

@@ -5,6 +5,7 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody), typeof(ay_bolna))]
 public class Platforma : MonoBehaviour
 {
+    private const float RockDuration = 0.75f;
     private readonly MotionTelemetrySender sender = new MotionTelemetrySender();
     private ay_bolna impact;
     private Rigidbody body;
@@ -27,7 +28,11 @@ public class Platforma : MonoBehaviour
 #endif
     }
 
-    public void Rock() => rockTime = 0.32f;
+    public void Rock()
+    {
+        if (rockTime <= 0f)
+            rockTime = RockDuration;
+    }
     public void Finish() { finished = true; ResetMotion(); }
 
     private void ResetMotion()
@@ -65,16 +70,18 @@ public class Platforma : MonoBehaviour
         float roll = steering * moving + icePush * 0.2f;
         caramelTime = caramel ? caramelTime + step : 0f;
         roll += Mathf.Sin(caramelTime * 3f) * 0.8f * Mathf.Clamp01(Mathf.Abs(speed));
-        float vibration = Mathf.Sin(rockTime * 38f) * Mathf.Clamp01(rockTime / 0.08f);
+        float rockElapsed = RockDuration - rockTime;
+        float rockEnvelope = Mathf.SmoothStep(0f, 1f, Mathf.Min(rockElapsed / 0.08f, rockTime / 0.22f));
+        float vibration = Mathf.Sin(rockElapsed * 2.4f * 2f * Mathf.PI) * rockEnvelope;
         rockTime = Mathf.Max(0f, rockTime - step);
         float impactPitch = impact.AdvanceImpact(step);
         if (impactPitch > 0f) pitch = impactPitch;
         else pitch += Mathf.Clamp(Mathf.DeltaAngle(0f, transform.eulerAngles.x), -6f, 6f) * 0.1f;
 
-        sender.Data.Set(Mathf.Clamp(pitch + vibration * 0.22f, -2f, 2f),
+        sender.Data.Set(Mathf.Clamp(pitch + vibration * 0.75f, -2f, 2f),
             Mathf.Clamp(roll, -2f, 2f), Mathf.Clamp(yaw, -35f, 35f),
             Mathf.Clamp(acceleration, -3f, 3f), Mathf.Clamp(localAcceleration.x, -2f, 2f),
-            Mathf.Clamp(localAcceleration.y * 0.15f + vibration, -1.5f, 1.5f));
+            Mathf.Clamp(localAcceleration.y * 0.15f + vibration * 1.4f, -1.5f, 1.5f));
     }
 
     internal void NoGround() => ResetMotion();
