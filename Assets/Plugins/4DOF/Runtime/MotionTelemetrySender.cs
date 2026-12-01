@@ -29,6 +29,9 @@ namespace _4DOF
         /// <summary>Идёт ли отправка.</summary>
         public bool IsSending => _thread != null;
 
+        private volatile string _status = "выключен";
+        public string Status => _status;
+
         private Thread _thread;
         private volatile bool _running;
 
@@ -41,6 +44,7 @@ namespace _4DOF
             }
 
             _running = true;
+            _status = "открытие канала";
             _thread = new Thread(Loop) { IsBackground = true, Name = "4DOF telemetry sender" };
             _thread.Start();
         }
@@ -59,6 +63,7 @@ namespace _4DOF
             _running = false;
             _thread.Join();
             _thread = null;
+            _status = "выключен";
         }
 
         public void Dispose() => Stop();
@@ -70,6 +75,7 @@ namespace _4DOF
                 using var owner = new Mutex(true, MapName + "_MashinkaWriter", out bool firstWriter);
                 if (!firstWriter)
                 {
+                    _status = "канал занят другой копией игры";
                     UnityEngine.Debug.LogWarning("Другой экземпляр игры уже отправляет данные в X-DOF.");
                     return;
                 }
@@ -77,6 +83,7 @@ namespace _4DOF
             }
             catch (Exception error)
             {
+                _status = "ошибка записи";
                 UnityEngine.Debug.LogWarning("Отправка X-DOF остановлена: " + error.Message);
             }
         }
@@ -94,6 +101,7 @@ namespace _4DOF
             {
                 Data.CopyTo(buffer);
                 accessor.WriteArray(0, buffer, 0, buffer.Length);
+                _status = "кадры записываются";
                 Thread.Sleep(SendIntervalMs);
             }
 

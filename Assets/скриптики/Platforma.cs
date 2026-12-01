@@ -16,6 +16,17 @@ public class Platforma : MonoBehaviour
     private bool focused = true;
     private bool finished;
     private bool paused;
+    private readonly double[] diagnosticFrame = new double[MotionTelemetryData.ChannelCount];
+
+    internal string DiagnosticText()
+    {
+        sender.Data.CopyTo(diagnosticFrame);
+        string state = finished ? "финиш" : paused || Time.timeScale == 0f ? "пауза" :
+            !focused ? "окно игры без фокуса" : rockTime > 0f ? "камни" : "заезд";
+        return $"X-DOF: {sender.Status} | {state}\nКадр игры (приём X-DOF не подтверждается)\n" +
+               $"Pitch {diagnosticFrame[0]:F2}   Roll {diagnosticFrame[1]:F2}   Yaw {diagnosticFrame[2]:F2}\n" +
+               $"Surge {diagnosticFrame[3]:F2}   Sway {diagnosticFrame[4]:F2}   Heave {diagnosticFrame[5]:F2}";
+    }
 
     private void OnEnable()
     {

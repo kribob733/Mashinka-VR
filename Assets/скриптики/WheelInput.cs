@@ -34,10 +34,19 @@ public class WheelInput : MonoBehaviour
     bool HasConflict() => Same(profile.axes[0],profile.axes[1]) || Same(profile.axes[0],profile.axes[2]) || PedalsShareAxis();
     bool initialized;
     string message;
+    Platforma platform;
+    Rigidbody carBody;
+    bool vrRequested;
+    float nextDiagnosticUpdate;
+    string diagnosticText = "";
+    Vector3 lastInput;
     static readonly string[] prompts = {"Поставьте руль прямо и отпустите педали", "Поверните руль до упора вправо и удерживайте", "Верните руль в центр и полностью нажмите только газ", "Отпустите газ и полностью нажмите только тормоз"};
 
     void Start()
     {
+        platform = GetComponent<Platforma>();
+        carBody = GetComponent<Rigidbody>();
+        vrRequested = Array.IndexOf(Environment.GetCommandLineArgs(), "-vr") >= 0;
         initialized = SDL_InitSubSystem(Joystick) == 0;
         if (!initialized) { Debug.LogWarning("Не удалось открыть ввод SDL."); return; }
         Scan();
@@ -104,6 +113,7 @@ public class WheelInput : MonoBehaviour
     public void Read(out float turn,out float gas,out float brake)
     {
         turn=gas=brake=0f;
+        lastInput = Vector3.zero;
         if (step >= 0 || !Ready()) return;
         if (HasConflict()) { BeginConflictRepair(); return; }
         turn = Value(0);
@@ -111,6 +121,7 @@ public class WheelInput : MonoBehaviour
         turn *= 1.7f - 0.7f * Mathf.Abs(turn);
         gas = Mathf.Max(0f, Value(1));
         brake = Mathf.Max(0f, Value(2));
+        lastInput = new Vector3(turn, gas, brake);
     }
 
     void Capture()
@@ -163,15 +174,47 @@ public class WheelInput : MonoBehaviour
 
     void OnGUI()
     {
-        if(step<0) return;
-        GUILayout.BeginArea(new Rect(18,18,540,230),GUI.skin.box);
-        GUILayout.Label("Настройка руля и педалей");
-        GUILayout.Label(string.Join(", ",devices.Keys));
-        if (steeringOnly) GUILayout.Label("Исправление оси руля. Настройки педалей сохранены.");
-        GUILayout.Label(prompts[step]);
-        if(GUILayout.Button("Запомнить положение (Enter)")) Capture();
-        GUILayout.Label(message);
+        if (Event.current.type == EventType.Layout && Time.unscaledTime >= nextDiagnosticUpdate)
+        {
+            nextDiagnosticUpdate = Time.unscaledTime + 0.1f;
+            RefreshDiagnostics();
+        }
+
+        float width = Mathf.Min(540f, Screen.width - 36f);
+        GUILayout.BeginArea(new Rect(18, 18, width, Screen.height - 36f));
+        GUILayout.BeginVertical(GUI.skin.box);
+        GUILayout.Label(diagnosticText, GUI.skin.textArea);
+        if (step >= 0)
+        {
+            GUILayout.Label("Настройка руля и педалей");
+            if (steeringOnly) GUILayout.Label("Исправление оси руля. Настройки педалей сохранены.");
+            GUILayout.Label(prompts[step]);
+            if (GUILayout.Button("Запомнить положение (Enter)")) Capture();
+            GUILayout.Label(message);
+        }
+        GUILayout.EndVertical();
         GUILayout.EndArea();
+    }
+
+    void RefreshDiagnostics()
+    {
+        string wheelStatus = !initialized ? "SDL недоступен" : step >= 0 ? $"калибровка, шаг {step + 1}" :
+            Ready() ? "оси готовы" : "оси недоступны (F2 — настройка)";
+        string devicesText = devices.Count == 0 ? "устройства не найдены" : string.Join(", ", devices.Keys);
+        string vrStatus = "выключен";
+        if (vrRequested)
+        {
+            var xr = UnityEngine.XR.Management.XRGeneralSettings.Instance;
+            var head = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.Head);
+            vrStatus = xr?.Manager?.activeLoader == null ? "загрузчик недоступен" :
+                head.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) && tracked ?
+                    "шлем отслеживается" : "ожидание позы шлема";
+        }
+        float speed = carBody == null ? 0f : carBody.linearVelocity.magnitude * 3.6f;
+        diagnosticText = $"MOZA: {wheelStatus} | {devicesText}\n" +
+            $"Руль {lastInput.x:P0}   Газ {lastInput.y:P0}   Тормоз {lastInput.z:P0}   {speed:F0} км/ч\n" +
+            $"OpenXR: {vrStatus}\n" +
+            (platform == null ? "X-DOF: компонент отсутствует" : platform.DiagnosticText());
     }
 
     void OnDestroy()
