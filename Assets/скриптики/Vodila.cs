@@ -71,14 +71,13 @@ public class Vodila : MonoBehaviour
 
     private void Drive(float pedal, float brake, float steering, float step)
     {
-        bool reverse = pedal < 0f;
         bool caramel = touchesCaramel;
         zanos ice = touchesCaramel ? null : touchedIce;
         touchedIce = null;
         if (ice == null)
             iceTime = 0f;
-        boostTimeRemaining = Mathf.Max(0f, boostTimeRemaining - step);
-        bool boosting = boostTimeRemaining > 0f && brake == 0f && !reverse && !touchesCaramel;
+        boostTimeRemaining = brake > 0f ? 0f : Mathf.Max(0f, boostTimeRemaining - step);
+        bool boosting = boostTimeRemaining > 0f && !touchesCaramel;
 
         // Клякса отмечает контакт заново на каждом шаге физики.
         float speedLimit = boosting ? BoostSpeed : TopSpeed;
@@ -112,12 +111,20 @@ public class Vodila : MonoBehaviour
         }
         else if (brake > 0f)
         {
-            acceleration = 10f * brake;
+            if (speed <= 0.05f && pedal == 0f && brake >= 0.1f)
+            {
+                targetSpeed = -Mathf.Min(ReverseSpeed, speedLimit);
+                acceleration = brake * ReverseSpeed / ReverseAccelerationTime;
+            }
+            else
+            {
+                acceleration = 12f * brake;
+            }
         }
-        else if (pedal != 0f)
+        else if (pedal > 0f)
         {
-            targetSpeed = reverse ? -Mathf.Min(ReverseSpeed, speedLimit) : speedLimit;
-            acceleration = Mathf.Abs(pedal) * (reverse ? ReverseSpeed / ReverseAccelerationTime : TopSpeed / AccelerationTime);
+            targetSpeed = speedLimit;
+            acceleration = pedal * TopSpeed / AccelerationTime;
         }
         // Не принимаем небольшое смещение от столкновения за движение в другую сторону.
         if (targetSpeed != 0f && speed * Mathf.Sign(targetSpeed) < -0.15f)
@@ -143,7 +150,7 @@ public class Vodila : MonoBehaviour
         platform.Send((nextSpeed - speed) / step, steering, speed, boosting, caramel, sidePush, step);
         body.linearVelocity = roadVelocity + normal * heightSpeed;
 
-        // С газом можно повернуть руль даже после полной остановки у препятствия.
+        // Тяга позволяет повернуть даже при трогании с места.
         float turnRate = Mathf.Lerp(105f, 55f, Mathf.Abs(speed) / TopSpeed);
         float steeringStrength = Mathf.InverseLerp(0.15f, 1.5f, Mathf.Abs(speed));
         float direction = Mathf.Sign(speed);

@@ -40,6 +40,7 @@ public class WheelInput : MonoBehaviour
     float nextDiagnosticUpdate;
     string diagnosticText = "";
     Vector3 lastInput;
+    static readonly string[] platformModes = { "2DOF", "4DOF", "Выкл." };
     static readonly string[] prompts = {"Поставьте руль прямо и отпустите педали", "Поверните руль до упора вправо и удерживайте", "Верните руль в центр и полностью нажмите только газ", "Отпустите газ и полностью нажмите только тормоз"};
 
     void Start()
@@ -184,6 +185,11 @@ public class WheelInput : MonoBehaviour
         GUILayout.BeginArea(new Rect(18, 18, width, Screen.height - 36f));
         GUILayout.BeginVertical(GUI.skin.box);
         GUILayout.Label(diagnosticText, GUI.skin.textArea);
+        if (platform != null && platform.CanSelectMode)
+        {
+            int mode = GUILayout.SelectionGrid(platform.SelectedMode, platformModes, platformModes.Length);
+            platform.SelectMode(mode);
+        }
         if (step >= 0)
         {
             GUILayout.Label("Настройка руля и педалей");
@@ -210,7 +216,7 @@ public class WheelInput : MonoBehaviour
                 head.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) && tracked ?
                     "шлем отслеживается" : "ожидание позы шлема";
         }
-        float speed = carBody == null ? 0f : carBody.linearVelocity.magnitude * 3.6f;
+        float speed = carBody == null ? 0f : Vector3.Dot(carBody.linearVelocity, carBody.rotation * Vector3.forward) * 3.6f;
         diagnosticText = $"MOZA: {wheelStatus} | {devicesText}\n" +
             $"Руль {lastInput.x:P0}   Газ {lastInput.y:P0}   Тормоз {lastInput.z:P0}   {speed:F0} км/ч\n" +
             $"OpenXR: {vrStatus}\n" +

@@ -7,6 +7,7 @@ using UnityEngine;
 public class Platforma : MonoBehaviour
 {
     private const float RockDuration = 0.75f;
+    private const string ModePreference = "XDOF.Mode";
     private readonly MotionTelemetrySender sender = new MotionTelemetrySender();
     private ay_bolna impact;
     private Rigidbody body;
@@ -19,6 +20,8 @@ public class Platforma : MonoBehaviour
     private bool paused;
     private bool twoDof;
     private string platformMode = "выключен";
+    internal bool CanSelectMode { get; private set; }
+    internal int SelectedMode { get; private set; }
     private readonly double[] diagnosticFrame = new double[MotionTelemetryData.ChannelCount];
 
     internal string DiagnosticText()
@@ -39,26 +42,45 @@ public class Platforma : MonoBehaviour
         ResetMotion();
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         string[] args = Environment.GetCommandLineArgs();
-        twoDof = Array.IndexOf(args, "-platforma-2dof") >= 0;
+        bool useTwoDof = Array.IndexOf(args, "-platforma-2dof") >= 0;
         bool fourDof = Array.IndexOf(args, "-platforma-4dof") >= 0 ||
             Array.IndexOf(args, "-platforma") >= 0;
-        if (twoDof && fourDof)
+        if (useTwoDof && fourDof)
         {
             platformMode = "конфликт флагов";
             Debug.LogWarning("X-DOF: выберите один режим платформы: 2DOF или 4DOF.");
             return;
         }
-        if (twoDof || fourDof)
+        if (useTwoDof || fourDof)
         {
-            platformMode = twoDof ? "2DOF" : "4DOF";
-            Debug.Log($"X-DOF: выбран режим {platformMode}");
-            sender.Start();
+            ApplyMode(useTwoDof ? 0 : 1);
+            return;
         }
-        else
-        {
-            platformMode = "без флага запуска";
-        }
+#if !UNITY_EDITOR
+        CanSelectMode = true;
+        ApplyMode(Mathf.Clamp(PlayerPrefs.GetInt(ModePreference, 0), 0, 2));
 #endif
+#endif
+    }
+
+    internal void SelectMode(int mode)
+    {
+        if (!CanSelectMode || mode == SelectedMode) return;
+        ApplyMode(mode);
+        PlayerPrefs.SetInt(ModePreference, mode);
+        PlayerPrefs.Save();
+    }
+
+    private void ApplyMode(int mode)
+    {
+        ResetMotion();
+        sender.Stop();
+        SelectedMode = mode;
+        twoDof = mode == 0;
+        platformMode = twoDof ? "2DOF" : mode == 1 ? "4DOF" : "выключен";
+        Debug.Log($"X-DOF: выбран режим {platformMode}");
+        if (mode != 2)
+            sender.Start();
     }
 
     public void Rock()
