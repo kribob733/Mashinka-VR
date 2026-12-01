@@ -1,3 +1,4 @@
+using System;
 using _4DOF;
 using UnityEngine;
 
@@ -16,6 +17,8 @@ public class Platforma : MonoBehaviour
     private bool focused = true;
     private bool finished;
     private bool paused;
+    private bool twoDof;
+    private string platformMode = "выключен";
     private readonly double[] diagnosticFrame = new double[MotionTelemetryData.ChannelCount];
 
     internal string DiagnosticText()
@@ -23,7 +26,8 @@ public class Platforma : MonoBehaviour
         sender.Data.CopyTo(diagnosticFrame);
         string state = finished ? "финиш" : paused || Time.timeScale == 0f ? "пауза" :
             !focused ? "окно игры без фокуса" : rockTime > 0f ? "камни" : "заезд";
-        return $"X-DOF: {sender.Status} | {state}\nКадр игры (приём X-DOF не подтверждается)\n" +
+        return $"X-DOF [{platformMode}]: {sender.Status} | {state}\n" +
+               $"{MotionTelemetrySender.MapName} | исходящий кадр игры\n" +
                $"Pitch {diagnosticFrame[0]:F2}   Roll {diagnosticFrame[1]:F2}   Yaw {diagnosticFrame[2]:F2}\n" +
                $"Surge {diagnosticFrame[3]:F2}   Sway {diagnosticFrame[4]:F2}   Heave {diagnosticFrame[5]:F2}";
     }
@@ -34,8 +38,26 @@ public class Platforma : MonoBehaviour
         impact = GetComponent<ay_bolna>();
         ResetMotion();
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-platforma") >= 0)
+        string[] args = Environment.GetCommandLineArgs();
+        twoDof = Array.IndexOf(args, "-platforma-2dof") >= 0;
+        bool fourDof = Array.IndexOf(args, "-platforma-4dof") >= 0 ||
+            Array.IndexOf(args, "-platforma") >= 0;
+        if (twoDof && fourDof)
+        {
+            platformMode = "конфликт флагов";
+            Debug.LogWarning("X-DOF: выберите один режим платформы: 2DOF или 4DOF.");
+            return;
+        }
+        if (twoDof || fourDof)
+        {
+            platformMode = twoDof ? "2DOF" : "4DOF";
+            Debug.Log($"X-DOF: выбран режим {platformMode}");
             sender.Start();
+        }
+        else
+        {
+            platformMode = "без флага запуска";
+        }
 #endif
     }
 
@@ -90,9 +112,10 @@ public class Platforma : MonoBehaviour
         else pitch += Mathf.Clamp(Mathf.DeltaAngle(0f, transform.eulerAngles.x), -6f, 6f) * 0.1f;
 
         sender.Data.Set(Mathf.Clamp(pitch + vibration * 0.75f, -2f, 2f),
-            Mathf.Clamp(roll, -2f, 2f), Mathf.Clamp(yaw, -35f, 35f),
-            Mathf.Clamp(acceleration, -3f, 3f), Mathf.Clamp(localAcceleration.x, -2f, 2f),
-            Mathf.Clamp(localAcceleration.y * 0.15f + vibration * 1.4f, -1.5f, 1.5f));
+            Mathf.Clamp(roll, -2f, 2f), twoDof ? 0f : Mathf.Clamp(yaw, -35f, 35f),
+            twoDof ? 0f : Mathf.Clamp(acceleration, -3f, 3f),
+            twoDof ? 0f : Mathf.Clamp(localAcceleration.x, -2f, 2f),
+            twoDof ? 0f : Mathf.Clamp(localAcceleration.y * 0.15f + vibration * 1.4f, -1.5f, 1.5f));
     }
 
     internal void NoGround() => ResetMotion();
