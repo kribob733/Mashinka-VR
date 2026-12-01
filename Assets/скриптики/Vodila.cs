@@ -1,3 +1,4 @@
+using MOZA;
 using UnityEngine;
 
 [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
@@ -15,7 +16,7 @@ public class Vodila : MonoBehaviour
     [Tooltip("Коллайдеры дороги, бордюров и земли.")]
     [SerializeField] private Collider[] groundSurfaces = new Collider[0];
 
-    private WheelInput wheelInput;
+    private WheelInput mozaInput;
     private Platforma platform;
     private Rigidbody body;
     private BoxCollider chassis;
@@ -29,7 +30,7 @@ public class Vodila : MonoBehaviour
 
     private void Awake()
     {
-        wheelInput = GetComponent<WheelInput>() ?? gameObject.AddComponent<WheelInput>();
+        mozaInput = GetComponent<WheelInput>() ?? gameObject.AddComponent<WheelInput>();
         platform = GetComponent<Platforma>();
         body = GetComponent<Rigidbody>();
         chassis = GetComponent<BoxCollider>();
@@ -50,7 +51,7 @@ public class Vodila : MonoBehaviour
 
     private void FixedUpdate()
     {
-        wheelInput.Read(out float steering, out float gas, out float brake);
+        mozaInput.Read(out float steering, out float gas, out float brake);
         Drive(gas, brake, steering, Time.fixedDeltaTime);
     }
 
