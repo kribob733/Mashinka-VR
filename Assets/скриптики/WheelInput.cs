@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using QuestVR;
 using UnityEngine;
 
 namespace MOZA
@@ -38,7 +39,7 @@ namespace MOZA
         string message;
         Platforma platform;
         Rigidbody carBody;
-        bool vrRequested;
+        SeatedVR seatedVR;
         float nextDiagnosticUpdate;
         string diagnosticText = "";
         Vector3 lastInput;
@@ -49,7 +50,8 @@ namespace MOZA
         {
             platform = GetComponent<Platforma>();
             carBody = GetComponent<Rigidbody>();
-            vrRequested = Array.IndexOf(Environment.GetCommandLineArgs(), "-vr") >= 0;
+            Camera driverCamera = Camera.main;
+            if (driverCamera != null) seatedVR = driverCamera.GetComponent<SeatedVR>();
             initialized = SDL_InitSubSystem(Joystick) == 0;
             if (!initialized) { Debug.LogWarning("Не удалось открыть ввод SDL."); return; }
             Scan();
@@ -211,15 +213,7 @@ namespace MOZA
             string wheelStatus = !initialized ? "SDL недоступен" : step >= 0 ? $"калибровка, шаг {step + 1}" :
                 Ready() ? "оси готовы" : "оси недоступны (F2 — настройка)";
             string devicesText = devices.Count == 0 ? "устройства не найдены" : string.Join(", ", devices.Keys);
-            string vrStatus = "выключен";
-            if (vrRequested)
-            {
-                var xr = UnityEngine.XR.Management.XRGeneralSettings.Instance;
-                var head = UnityEngine.XR.InputDevices.GetDeviceAtXRNode(UnityEngine.XR.XRNode.Head);
-                vrStatus = xr?.Manager?.activeLoader == null ? "загрузчик недоступен" :
-                    head.TryGetFeatureValue(UnityEngine.XR.CommonUsages.isTracked, out bool tracked) && tracked ?
-                        "шлем отслеживается" : "ожидание позы шлема";
-            }
+            string vrStatus = seatedVR != null ? seatedVR.Status : "камера VR недоступна";
             float speed = carBody == null ? 0f : Vector3.Dot(carBody.linearVelocity, carBody.rotation * Vector3.forward) * 3.6f;
             diagnosticText = $"MOZA: {wheelStatus} | {devicesText}\n" +
                 $"Руль {lastInput.x:P0}   Газ {lastInput.y:P0}   Тормоз {lastInput.z:P0}   {speed:F0} км/ч\n" +

@@ -1,60 +1,88 @@
+using System;
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.XR;
 using UnityEngine.XR.Management;
+using UnityEngine.XR.OpenXR;
 
-// Камера уже стоит над сиденьем. Начальное положение шлема принимаем за центр.
-public class SeatedVR : MonoBehaviour
+namespace QuestVR
 {
-    private XRManagerSettings manager;
-    private Vector3 seat, firstPosition;
-    private Quaternion firstHeading;
-    private bool centered;
-
-    private IEnumerator Start()
+    [RequireComponent(typeof(Camera))]
+    public class SeatedVR : MonoBehaviour
     {
-        if (System.Array.IndexOf(System.Environment.GetCommandLineArgs(), "-vr") < 0) yield break;
-        Application.runInBackground = true;
-        seat = transform.localPosition;
-        manager = XRGeneralSettings.Instance.Manager;
-        yield return manager.InitializeLoader();
-        if (manager.activeLoader == null)
+        private XRManagerSettings manager;
+        private bool ownsLoader;
+        private Vector3 seat;
+        private Vector3 centerPosition;
+        private Quaternion inverseCenterHeading;
+        private bool needsCentering = true;
+
+        internal string Status { get; private set; } = "выключен";
+
+        private IEnumerator Start()
         {
-            Debug.LogWarning("OpenXR недоступен. Проверьте подключение Quest Link и активную среду OpenXR.");
-            yield break;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vr") < 0) yield break;
+
+            seat = transform.localPosition;
+            Status = "запуск OpenXR";
+            yield return null;
+
+            manager = XRGeneralSettings.Instance?.Manager;
+            if (manager != null && manager.activeLoader == null)
+            {
+                manager.InitializeLoaderSync();
+                ownsLoader = manager.activeLoader != null;
+                if (ownsLoader) manager.StartSubsystems();
+            }
+
+            if (!(manager?.activeLoader is OpenXRLoader loader))
+            {
+                Status = "недоступен, проверьте Quest Link";
+                Debug.LogWarning("OpenXR недоступен. Проверьте подключение Quest Link и активную среду OpenXR.");
+                yield break;
+            }
+
+            Application.runInBackground = true;
+            loader.GetLoadedSubsystem<XRInputSubsystem>()?.TrySetTrackingOriginMode(TrackingOriginModeFlags.Device);
+            Status = "ожидание позы шлема";
+            Debug.Log("OpenXR: запущен " + OpenXRRuntime.name);
+            Application.onBeforeRender += TrackHead;
         }
-        manager.StartSubsystems();
-        Debug.Log("OpenXR: запущен " + UnityEngine.XR.OpenXR.OpenXRRuntime.name);
-        var inputs = new List<XRInputSubsystem>();
-        SubsystemManager.GetSubsystems(inputs);
-        foreach (var input in inputs) input.TrySetTrackingOriginMode(TrackingOriginModeFlags.Device);
-        Application.onBeforeRender += TrackHead;
-    }
 
-    private void TrackHead()
-    {
-        var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
-        if (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
-            !head.TryGetFeatureValue(CommonUsages.centerEyePosition, out var position) ||
-            !head.TryGetFeatureValue(CommonUsages.centerEyeRotation, out var rotation)) return;
-        if (!centered)
+        private void Update()
         {
-            firstPosition = position;
-            firstHeading = Quaternion.Inverse(Quaternion.Euler(0f, rotation.eulerAngles.y, 0f));
-            centered = true;
-            Debug.Log("OpenXR: получена поза головы, камера отцентрирована над сиденьем.");
+            if (Input.GetKeyDown(KeyCode.F3)) needsCentering = true;
         }
-        transform.SetLocalPositionAndRotation(seat + firstHeading * (position - firstPosition), firstHeading * rotation);
-    }
 
-    private void OnDestroy()
-    {
-        Application.onBeforeRender -= TrackHead;
-        if (manager != null && manager.activeLoader != null)
+        private void TrackHead()
         {
-            manager.StopSubsystems();
-            manager.DeinitializeLoader();
+            var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
+            if (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
+                !head.TryGetFeatureValue(CommonUsages.centerEyePosition, out var position) ||
+                !head.TryGetFeatureValue(CommonUsages.centerEyeRotation, out var rotation))
+            {
+                Status = "ожидание позы шлема";
+                return;
+            }
+
+            if (needsCentering)
+            {
+                centerPosition = position;
+                inverseCenterHeading = Quaternion.Inverse(Quaternion.Euler(0f, rotation.eulerAngles.y, 0f));
+                needsCentering = false;
+                Debug.Log("OpenXR: камера отцентрирована над сиденьем.");
+            }
+
+            transform.SetLocalPositionAndRotation(
+                seat + inverseCenterHeading * (position - centerPosition),
+                inverseCenterHeading * rotation);
+            Status = "шлем отслеживается (F3 — центр камеры)";
+        }
+
+        private void OnDestroy()
+        {
+            Application.onBeforeRender -= TrackHead;
+            if (ownsLoader && manager.activeLoader != null) manager.DeinitializeLoader();
         }
     }
 }

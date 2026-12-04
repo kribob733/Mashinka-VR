@@ -1756,7 +1756,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 4f9aab05d5234fa9befc6fcb60952098, type: 3}
   m_Name:
-  m_EditorClassIdentifier: Assembly-CSharp::SeatedVR
+  m_EditorClassIdentifier: Assembly-CSharp::QuestVR.SeatedVR
 --- !u!1 &87501778
 GameObject:
   m_ObjectHideFlags: 0
