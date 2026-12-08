@@ -1,3 +1,4 @@
+using System;
 using MOZA;
 using UnityEngine;
 
@@ -27,6 +28,25 @@ public class Vodila : MonoBehaviour
     private zanos touchedIce;
     private float iceTime;
     private float boostTimeRemaining;
+    private bool accelerating;
+    private bool braking;
+    private bool boostingLastStep;
+    private bool onCaramel;
+    private bool onIce;
+
+    internal event Action<string> HapticEvent;
+
+    internal void EmitHapticEvent(string eventId)
+    {
+        HapticEvent?.Invoke(eventId);
+    }
+
+    private void EmitHapticOnEntry(bool active, ref bool wasActive, string eventId)
+    {
+        if (active && !wasActive)
+            EmitHapticEvent(eventId);
+        wasActive = active;
+    }
 
     private void Awake()
     {
@@ -102,6 +122,12 @@ public class Vodila : MonoBehaviour
         Vector3 velocity = body.linearVelocity;
         float speed = Vector3.Dot(velocity, forward);
         float sideSpeed = Vector3.Dot(velocity, right);
+
+        EmitHapticOnEntry(pedal >= 0.1f && brake == 0f && !boosting, ref accelerating, "car_accelerate");
+        EmitHapticOnEntry(brake >= 0.1f && speed > 0.5f, ref braking, "car_brake");
+        EmitHapticOnEntry(boosting, ref boostingLastStep, "car_boost");
+        EmitHapticOnEntry(caramel, ref onCaramel, "caramel_enter");
+        EmitHapticOnEntry(ice != null, ref onIce, "ice_enter");
 
         float targetSpeed = 0f;
         float acceleration = 2f;

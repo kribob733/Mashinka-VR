@@ -91,6 +91,7 @@ namespace MOZA
             SDL_PumpEvents();
             SDL_JoystickUpdate();
             SDL_FlushEvents(0x600,0x6ff);
+            if (MainMenu.IsOpen) return;
             if (Input.GetKeyDown(KeyCode.F2)) { steeringOnly=false; Scan(); step = 0; message = ""; }
             else if (step >= 0 && Input.GetKeyDown(KeyCode.Return)) Capture();
         }
@@ -181,6 +182,8 @@ namespace MOZA
 
         void OnGUI()
         {
+            if (MainMenu.IsOpen) return;
+
             if (Event.current.type == EventType.Layout && Time.unscaledTime >= nextDiagnosticUpdate)
             {
                 nextDiagnosticUpdate = Time.unscaledTime + 0.1f;

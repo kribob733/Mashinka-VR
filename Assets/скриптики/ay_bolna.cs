@@ -13,6 +13,12 @@ public class ay_bolna : MonoBehaviour
 
     private float peakPitch;
     private float impactTime = EndTime;
+    private Vodila car;
+
+    private void Awake()
+    {
+        car = GetComponent<Vodila>();
+    }
 
     internal float AdvanceImpact(float step)
     {
@@ -48,6 +54,7 @@ public class ay_bolna : MonoBehaviour
 
         peakPitch = Mathf.Lerp(0.5f, MaxImpactPitch, Mathf.InverseLerp(0.6f, 12f, impactSpeed));
         impactTime = 0f;
+        car.EmitHapticEvent("car_impact");
     }
 }
 
