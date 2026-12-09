@@ -9,7 +9,7 @@ public class brbrbrbr : MonoBehaviour
         if (body != null && body.TryGetComponent<Vodila>(out var car))
         {
             car.GetComponent<Platforma>().Rock();
-            car.EmitHapticEvent("road_bump");
+            car.EmitDrivingEvent("road_bump");
             Debug.Log("вибрация!", this);
         }
     }

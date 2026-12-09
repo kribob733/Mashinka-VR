@@ -34,17 +34,21 @@ public class Vodila : MonoBehaviour
     private bool onCaramel;
     private bool onIce;
 
-    internal event Action<string> HapticEvent;
+    internal event Action<string> DrivingEvent;
+    internal float Throttle { get; private set; }
+    internal bool IsAcceleratingForward { get; private set; }
+    internal float Brake { get; private set; }
+    internal float IceSlip { get; private set; }
 
-    internal void EmitHapticEvent(string eventId)
+    internal void EmitDrivingEvent(string eventId)
     {
-        HapticEvent?.Invoke(eventId);
+        DrivingEvent?.Invoke(eventId);
     }
 
-    private void EmitHapticOnEntry(bool active, ref bool wasActive, string eventId)
+    private void EmitOnEntry(bool active, ref bool wasActive, string eventId)
     {
         if (active && !wasActive)
-            EmitHapticEvent(eventId);
+            EmitDrivingEvent(eventId);
         wasActive = active;
     }
 
@@ -72,6 +76,8 @@ public class Vodila : MonoBehaviour
     private void FixedUpdate()
     {
         mozaInput.Read(out float steering, out float gas, out float brake);
+        Throttle = brake > 0f ? 0f : gas;
+        Brake = brake;
         Drive(gas, brake, steering, Time.fixedDeltaTime);
     }
 
@@ -110,6 +116,8 @@ public class Vodila : MonoBehaviour
 
         if (!ReadGround(out Vector3 normal, out Vector3 surfacePoint))
         {
+            IsAcceleratingForward = false;
+            IceSlip = 0f;
             platform.NoGround();
             return;
         }
@@ -123,11 +131,11 @@ public class Vodila : MonoBehaviour
         float speed = Vector3.Dot(velocity, forward);
         float sideSpeed = Vector3.Dot(velocity, right);
 
-        EmitHapticOnEntry(pedal >= 0.1f && brake == 0f && !boosting, ref accelerating, "car_accelerate");
-        EmitHapticOnEntry(brake >= 0.1f && speed > 0.5f, ref braking, "car_brake");
-        EmitHapticOnEntry(boosting, ref boostingLastStep, "car_boost");
-        EmitHapticOnEntry(caramel, ref onCaramel, "caramel_enter");
-        EmitHapticOnEntry(ice != null, ref onIce, "ice_enter");
+        EmitOnEntry(pedal >= 0.1f && brake == 0f && !boosting, ref accelerating, "car_accelerate");
+        EmitOnEntry(brake >= 0.1f && speed > 0.5f, ref braking, "car_brake");
+        EmitOnEntry(boosting, ref boostingLastStep, "car_boost");
+        EmitOnEntry(caramel, ref onCaramel, "caramel_enter");
+        EmitOnEntry(ice != null, ref onIce, "ice_enter");
 
         float targetSpeed = 0f;
         float acceleration = 2f;
@@ -171,7 +179,10 @@ public class Vodila : MonoBehaviour
             iceTime += step;
         }
         float nextSpeed = Mathf.MoveTowards(speed, targetSpeed, acceleration * step);
+        IsAcceleratingForward = speed >= -0.15f && nextSpeed > 0f && nextSpeed - speed > 0.1f * step;
         float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, grip * step) + sidePush * step;
+        IceSlip = ice == null ? 0f : Mathf.InverseLerp(0.06f, 0.75f, Mathf.Abs(nextSideSpeed))
+            * Mathf.InverseLerp(0.5f, 3f, Mathf.Abs(speed));
         Vector3 roadVelocity = Vector3.ClampMagnitude(forward * nextSpeed + right * nextSideSpeed, speedLimit);
         float heightSpeed = FollowRoadHeight(normal, surfacePoint, step);
         platform.Send((nextSpeed - speed) / step, steering, speed, boosting, caramel, sidePush, step);

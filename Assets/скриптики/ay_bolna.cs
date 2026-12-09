@@ -54,7 +54,7 @@ public class ay_bolna : MonoBehaviour
 
         peakPitch = Mathf.Lerp(0.5f, MaxImpactPitch, Mathf.InverseLerp(0.6f, 12f, impactSpeed));
         impactTime = 0f;
-        car.EmitHapticEvent("car_impact");
+        car.EmitDrivingEvent("car_impact");
     }
 }
 

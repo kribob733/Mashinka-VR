@@ -30,6 +30,7 @@ public sealed class MainMenu : MonoBehaviour
 
     public void Play()
     {
+        music.Stop();
         menuPanel.SetActive(false);
         settingsPanel.SetActive(false);
         IsOpen = false;

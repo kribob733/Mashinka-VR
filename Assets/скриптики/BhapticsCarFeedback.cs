@@ -16,12 +16,12 @@ public sealed class BhapticsCarFeedback : MonoBehaviour
 
     private void OnEnable()
     {
-        car.HapticEvent += PlayHaptic;
+        car.DrivingEvent += PlayHaptic;
     }
 
     private void OnDisable()
     {
-        car.HapticEvent -= PlayHaptic;
+        car.DrivingEvent -= PlayHaptic;
     }
 
     private void PlayHaptic(string eventId)
