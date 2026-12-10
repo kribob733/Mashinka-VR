@@ -5,6 +5,7 @@ public class ZoneCounter : MonoBehaviour
 {
     [SerializeField] private BoxCollider[] zoneLines;
     [SerializeField] private BoxCollider finishBarrier;
+    [SerializeField] private RaceHud raceHud;
 
     private Rigidbody car;
     private int zonesPassed;
@@ -17,7 +18,7 @@ public class ZoneCounter : MonoBehaviour
     private void OnTriggerStay(Collider other)
     {
         // Линии идут по порядку: горы, карамель, лёд, финиш.
-        if (zonesPassed >= zoneLines.Length || other != zoneLines[zonesPassed])
+        if (!raceHud.Racing || zonesPassed >= zoneLines.Length || other != zoneLines[zonesPassed])
             return;
 
         Vector3 forward = other.transform.forward;
@@ -27,14 +28,16 @@ public class ZoneCounter : MonoBehaviour
             return;
 
         zonesPassed++;
+        raceHud.ShowZone(zonesPassed, zoneLines.Length);
         Debug.Log($"Зоны: {zonesPassed}/{zoneLines.Length}");
 
-        if (zonesPassed == 3)
+        if (zonesPassed == zoneLines.Length - 1)
             finishBarrier.enabled = false;
 
-        if (zonesPassed == 4)
+        if (zonesPassed == zoneLines.Length)
         {
             GetComponent<Platforma>().Finish();
+            raceHud.FinishRace();
             Debug.Log("победа!");
         }
     }

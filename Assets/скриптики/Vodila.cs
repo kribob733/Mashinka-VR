@@ -9,6 +9,7 @@ public class Vodila : MonoBehaviour
     private const float BoostSpeed = 95f / 3.6f;
     private const float BoostDuration = 2f;
     private const float CaramelSpeed = 6f / 3.6f;
+    private const float CaramelSteering = 0.32f;
     private const float DriftStartSpeed = 40f / 3.6f;
     private const float AccelerationTime = 4f;
     private const float ReverseSpeed = 15f / 3.6f;
@@ -30,13 +31,12 @@ public class Vodila : MonoBehaviour
     private float boostTimeRemaining;
     private bool accelerating;
     private bool braking;
-    private bool boostingLastStep;
     private bool onCaramel;
     private bool onIce;
 
     internal event Action<string> DrivingEvent;
     internal float Throttle { get; private set; }
-    internal bool IsAcceleratingForward { get; private set; }
+    internal bool OnCaramel => onCaramel || touchesCaramel;
     internal float Brake { get; private set; }
     internal float IceSlip { get; private set; }
 
@@ -89,6 +89,7 @@ public class Vodila : MonoBehaviour
     internal void StartBoost()
     {
         boostTimeRemaining = BoostDuration;
+        EmitDrivingEvent("car_boost");
     }
 
     internal void TouchIce(zanos ice)
@@ -99,16 +100,17 @@ public class Vodila : MonoBehaviour
     private void Drive(float pedal, float brake, float steering, float step)
     {
         bool caramel = touchesCaramel;
-        zanos ice = touchesCaramel ? null : touchedIce;
+        if (caramel) steering *= CaramelSteering;
+        zanos ice = caramel ? null : touchedIce;
         touchedIce = null;
         if (ice == null)
             iceTime = 0f;
         boostTimeRemaining = brake > 0f ? 0f : Mathf.Max(0f, boostTimeRemaining - step);
-        bool boosting = boostTimeRemaining > 0f && !touchesCaramel;
+        bool boosting = boostTimeRemaining > 0f && !caramel;
 
         // Клякса отмечает контакт заново на каждом шаге физики.
         float speedLimit = boosting ? BoostSpeed : TopSpeed;
-        if (touchesCaramel)
+        if (caramel)
             speedLimit = CaramelSpeed;
         else if (ice != null)
             speedLimit *= ice.SpeedMultiplier;
@@ -116,7 +118,7 @@ public class Vodila : MonoBehaviour
 
         if (!ReadGround(out Vector3 normal, out Vector3 surfacePoint))
         {
-            IsAcceleratingForward = false;
+            onCaramel = caramel;
             IceSlip = 0f;
             platform.NoGround();
             return;
@@ -133,7 +135,6 @@ public class Vodila : MonoBehaviour
 
         EmitOnEntry(pedal >= 0.1f && brake == 0f && !boosting, ref accelerating, "car_accelerate");
         EmitOnEntry(brake >= 0.1f && speed > 0.5f, ref braking, "car_brake");
-        EmitOnEntry(boosting, ref boostingLastStep, "car_boost");
         EmitOnEntry(caramel, ref onCaramel, "caramel_enter");
         EmitOnEntry(ice != null, ref onIce, "ice_enter");
 
@@ -179,7 +180,6 @@ public class Vodila : MonoBehaviour
             iceTime += step;
         }
         float nextSpeed = Mathf.MoveTowards(speed, targetSpeed, acceleration * step);
-        IsAcceleratingForward = speed >= -0.15f && nextSpeed > 0f && nextSpeed - speed > 0.1f * step;
         float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, grip * step) + sidePush * step;
         IceSlip = ice == null ? 0f : Mathf.InverseLerp(0.06f, 0.75f, Mathf.Abs(nextSideSpeed))
             * Mathf.InverseLerp(0.5f, 3f, Mathf.Abs(speed));

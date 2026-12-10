@@ -1,3 +1,4 @@
+using System.Collections;
 using QuestVR;
 using UnityEngine;
 using UnityEngine.UI;
@@ -12,8 +13,11 @@ public sealed class MainMenu : MonoBehaviour
     [SerializeField] private Slider musicSlider;
     [SerializeField] private Text volumeLabel;
     [SerializeField] private AudioSource music;
+    [SerializeField] private AudioSource buttons;
+    [SerializeField] private RaceHud raceHud;
 
     public static bool IsOpen { get; private set; }
+    private bool exiting;
 
     private void Awake()
     {
@@ -31,7 +35,8 @@ public sealed class MainMenu : MonoBehaviour
 
     public void Play()
     {
-        if (!IsOpen) return;
+        if (!IsOpen || exiting) return;
+        buttons.Play();
 
         Camera camera = Camera.main;
         if (camera != null && camera.TryGetComponent(out SeatedVR vr))
@@ -41,11 +46,13 @@ public sealed class MainMenu : MonoBehaviour
         menuPanel.SetActive(false);
         settingsPanel.SetActive(false);
         IsOpen = false;
-        Time.timeScale = 1f;
+        raceHud.BeginCountdown();
     }
 
     public void OpenSettings()
     {
+        if (exiting) return;
+        buttons.Play();
         menuPanel.SetActive(false);
         settingsPanel.SetActive(true);
         musicSlider.Select();
@@ -53,6 +60,8 @@ public sealed class MainMenu : MonoBehaviour
 
     public void Back()
     {
+        if (exiting) return;
+        buttons.Play();
         PlayerPrefs.Save();
         settingsPanel.SetActive(false);
         menuPanel.SetActive(true);
@@ -67,7 +76,16 @@ public sealed class MainMenu : MonoBehaviour
 
     public void Exit()
     {
+        if (exiting) return;
+        exiting = true;
         PlayerPrefs.Save();
+        buttons.Play();
+        StartCoroutine(ExitAfterClick());
+    }
+
+    private IEnumerator ExitAfterClick()
+    {
+        yield return new WaitForSecondsRealtime(buttons.clip.length);
 #if UNITY_EDITOR
         UnityEditor.EditorApplication.isPlaying = false;
 #else
@@ -83,7 +101,6 @@ public sealed class MainMenu : MonoBehaviour
 
     private void OnDestroy()
     {
-        if (!IsOpen) return;
         IsOpen = false;
         Time.timeScale = 1f;
     }

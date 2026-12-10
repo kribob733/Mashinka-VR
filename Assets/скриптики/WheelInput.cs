@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using QuestVR;
 using UnityEngine;
 
 namespace MOZA
@@ -29,8 +28,10 @@ namespace MOZA
         const string Key = "WheelAxes.v1";
         readonly Dictionary<string, IntPtr> devices = new Dictionary<string, IntPtr>();
         readonly List<Axis> neutral = new List<Axis>();
+        readonly WheelRumble wheelRumble = new WheelRumble();
         Profile profile;
         bool steeringOnly;
+        bool showSettings;
         int step = -1;
         static bool Same(Axis a, Axis b) => a != null && b != null && a.device == b.device && a.index == b.index;
         bool PedalsShareAxis() => Same(profile.axes[1], profile.axes[2]);
@@ -38,20 +39,16 @@ namespace MOZA
         bool initialized;
         string message;
         Platforma platform;
-        Rigidbody carBody;
-        SeatedVR seatedVR;
-        float nextDiagnosticUpdate;
-        string diagnosticText = "";
-        Vector3 lastInput;
+        Vodila car;
+        KeyboardDrivingTest keyboardTest;
+        float nextRumble;
         static readonly string[] platformModes = { "2DOF", "4DOF", "Выкл." };
         static readonly string[] prompts = {"Поставьте руль прямо и отпустите педали", "Поверните руль до упора вправо и удерживайте", "Верните руль в центр и полностью нажмите только газ", "Отпустите газ и полностью нажмите только тормоз"};
 
         void Start()
         {
+            keyboardTest = GetComponent<KeyboardDrivingTest>();
             platform = GetComponent<Platforma>();
-            carBody = GetComponent<Rigidbody>();
-            Camera driverCamera = Camera.main;
-            if (driverCamera != null) seatedVR = driverCamera.GetComponent<SeatedVR>();
             initialized = SDL_InitSubSystem(Joystick) == 0;
             if (!initialized) { Debug.LogWarning("Не удалось открыть ввод SDL."); return; }
             Scan();
@@ -64,6 +61,7 @@ namespace MOZA
 
         void Scan()
         {
+            wheelRumble.CloseDevice();
             foreach (var handle in devices.Values) SDL_JoystickClose(handle);
             devices.Clear();
             SDL_PumpEvents();
@@ -87,13 +85,17 @@ namespace MOZA
 
         void Update()
         {
-            if (!initialized) return;
-            SDL_PumpEvents();
-            SDL_JoystickUpdate();
-            SDL_FlushEvents(0x600,0x6ff);
+            if (initialized)
+            {
+                SDL_PumpEvents();
+                SDL_JoystickUpdate();
+                SDL_FlushEvents(0x600,0x6ff);
+            }
+
             if (MainMenu.IsOpen) return;
-            if (Input.GetKeyDown(KeyCode.F2)) { steeringOnly=false; Scan(); step = 0; message = ""; }
-            else if (step >= 0 && Input.GetKeyDown(KeyCode.Return)) Capture();
+            if (Input.GetKeyDown(KeyCode.F2)) showSettings = !showSettings;
+            if (showSettings && initialized && step >= 0 && Input.GetKeyDown(KeyCode.Return))
+                Capture();
         }
 
         void BeginConflictRepair()
@@ -120,8 +122,10 @@ namespace MOZA
 
         public void Read(out float turn,out float gas,out float brake)
         {
+            if (keyboardTest != null && keyboardTest.TryRead(out turn, out gas, out brake))
+                return;
+
             turn=gas=brake=0f;
-            lastInput = Vector3.zero;
             if (step >= 0 || !Ready()) return;
             if (HasConflict()) { BeginConflictRepair(); return; }
             turn = Value(0);
@@ -129,7 +133,33 @@ namespace MOZA
             turn *= 1.7f - 0.7f * Mathf.Abs(turn);
             gas = Mathf.Max(0f, Value(1));
             brake = Mathf.Max(0f, Value(2));
-            lastInput = new Vector3(turn, gas, brake);
+        }
+
+        void OnEnable()
+        {
+            car = GetComponent<Vodila>();
+            if (car != null) car.DrivingEvent += OnDrivingEvent;
+        }
+
+        void OnDisable()
+        {
+            if (car != null) car.DrivingEvent -= OnDrivingEvent;
+            wheelRumble.CloseDevice();
+        }
+
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused) wheelRumble.Stop();
+        }
+
+        void OnDrivingEvent(string eventId)
+        {
+            if (eventId != "road_bump" || !Application.isFocused || Time.timeScale == 0f ||
+                Time.unscaledTime < nextRumble || step >= 0 || !Ready() || HasConflict())
+                return;
+
+            nextRumble = Time.unscaledTime + 0.25f;
+            wheelRumble.Play(devices[profile.axes[0].device]);
         }
 
         void Capture()
@@ -182,24 +212,18 @@ namespace MOZA
 
         void OnGUI()
         {
-            if (MainMenu.IsOpen) return;
+            if (!showSettings || MainMenu.IsOpen) return;
 
-            if (Event.current.type == EventType.Layout && Time.unscaledTime >= nextDiagnosticUpdate)
-            {
-                nextDiagnosticUpdate = Time.unscaledTime + 0.1f;
-                RefreshDiagnostics();
-            }
-
-            float width = Mathf.Min(540f, Screen.width - 36f);
+            float width = Mathf.Min(460f, Screen.width - 36f);
             GUILayout.BeginArea(new Rect(18, 18, width, Screen.height - 36f));
             GUILayout.BeginVertical(GUI.skin.box);
-            GUILayout.Label(diagnosticText, GUI.skin.textArea);
+            GUILayout.Label("Настройки стенда");
             if (platform != null && platform.CanSelectMode)
             {
                 int mode = GUILayout.SelectionGrid(platform.SelectedMode, platformModes, platformModes.Length);
                 platform.SelectMode(mode);
             }
-            if (step >= 0)
+            if (initialized && step >= 0)
             {
                 GUILayout.Label("Настройка руля и педалей");
                 if (steeringOnly) GUILayout.Label("Исправление оси руля. Настройки педалей сохранены.");
@@ -207,25 +231,21 @@ namespace MOZA
                 if (GUILayout.Button("Запомнить положение (Enter)")) Capture();
                 GUILayout.Label(message);
             }
+            else if (initialized && GUILayout.Button("Настроить руль и педали"))
+            {
+                Scan();
+                steeringOnly = false;
+                step = 0;
+                message = "";
+            }
+            if (GUILayout.Button("Закрыть (F2)")) showSettings = false;
             GUILayout.EndVertical();
             GUILayout.EndArea();
         }
 
-        void RefreshDiagnostics()
-        {
-            string wheelStatus = !initialized ? "SDL недоступен" : step >= 0 ? $"калибровка, шаг {step + 1}" :
-                Ready() ? "оси готовы" : "оси недоступны (F2 — настройка)";
-            string devicesText = devices.Count == 0 ? "устройства не найдены" : string.Join(", ", devices.Keys);
-            string vrStatus = seatedVR != null ? seatedVR.Status : "камера VR недоступна";
-            float speed = carBody == null ? 0f : Vector3.Dot(carBody.linearVelocity, carBody.rotation * Vector3.forward) * 3.6f;
-            diagnosticText = $"MOZA: {wheelStatus} | {devicesText}\n" +
-                $"Руль {lastInput.x:P0}   Газ {lastInput.y:P0}   Тормоз {lastInput.z:P0}   {speed:F0} км/ч\n" +
-                $"OpenXR: {vrStatus}\n" +
-                (platform == null ? "X-DOF: компонент отсутствует" : platform.DiagnosticText());
-        }
-
         void OnDestroy()
         {
+            wheelRumble.Shutdown();
             foreach(var handle in devices.Values) SDL_JoystickClose(handle);
             if(initialized) SDL_QuitSubSystem(Joystick);
         }

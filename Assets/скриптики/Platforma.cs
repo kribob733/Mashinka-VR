@@ -19,22 +19,8 @@ public class Platforma : MonoBehaviour
     private bool finished;
     private bool paused;
     private bool twoDof;
-    private string platformMode = "выключен";
     internal bool CanSelectMode { get; private set; }
     internal int SelectedMode { get; private set; }
-    private readonly double[] diagnosticFrame = new double[MotionTelemetryData.ChannelCount];
-
-    internal string DiagnosticText()
-    {
-        sender.Data.CopyTo(diagnosticFrame);
-        string state = finished ? "финиш" : paused || Time.timeScale == 0f ? "пауза" :
-            !focused ? "окно игры без фокуса" : rockTime > 0f ? "камни" : "заезд";
-        return $"X-DOF [{platformMode}]: {sender.Status} | {state}\n" +
-               $"{MotionTelemetrySender.MapName} | исходящий кадр игры\n" +
-               $"Pitch {diagnosticFrame[0]:F2}   Roll {diagnosticFrame[1]:F2}   Yaw {diagnosticFrame[2]:F2}\n" +
-               $"Surge {diagnosticFrame[3]:F2}   Sway {diagnosticFrame[4]:F2}   Heave {diagnosticFrame[5]:F2}";
-    }
-
     private void OnEnable()
     {
         body = GetComponent<Rigidbody>();
@@ -47,7 +33,6 @@ public class Platforma : MonoBehaviour
             Array.IndexOf(args, "-platforma") >= 0;
         if (useTwoDof && fourDof)
         {
-            platformMode = "конфликт флагов";
             Debug.LogWarning("X-DOF: выберите один режим платформы: 2DOF или 4DOF.");
             return;
         }
@@ -77,7 +62,7 @@ public class Platforma : MonoBehaviour
         sender.Stop();
         SelectedMode = mode;
         twoDof = mode == 0;
-        platformMode = twoDof ? "2DOF" : mode == 1 ? "4DOF" : "выключен";
+        string platformMode = twoDof ? "2DOF" : mode == 1 ? "4DOF" : "выключен";
         Debug.Log($"X-DOF: выбран режим {platformMode}");
         if (mode != 2)
             sender.Start();

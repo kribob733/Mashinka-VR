@@ -3,6 +3,13 @@ using UnityEngine;
 [RequireComponent(typeof(BoxCollider))]
 public class brbrbrbr : MonoBehaviour
 {
+    private void OnTriggerStay(Collider other)
+    {
+        Rigidbody body = other.attachedRigidbody;
+        if (body != null && body.TryGetComponent<CarAudio>(out var audio))
+            audio.TouchGravel();
+    }
+
     private void OnTriggerEnter(Collider other)
     {
         Rigidbody body = other.attachedRigidbody;
