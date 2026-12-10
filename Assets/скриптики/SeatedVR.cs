@@ -13,6 +13,7 @@ namespace QuestVR
         private XRManagerSettings manager;
         private XRDisplaySubsystem display;
         private bool ownsLoader;
+        private bool connectionRequested;
         private Vector3 seat;
         private Quaternion seatRotation;
         private bool headTracked;
@@ -37,6 +38,7 @@ namespace QuestVR
 
         private void Connect()
         {
+            connectionRequested = true;
             Disconnect();
             transform.SetLocalPositionAndRotation(seat, seatRotation);
             needsCentering = true;
@@ -75,6 +77,35 @@ namespace QuestVR
             if (Input.GetKeyDown(KeyCode.F3)) needsCentering = true;
             if (Input.GetKeyDown(KeyCode.F4) && (display == null || !display.running || !headTracked))
                 Connect();
+        }
+
+        internal void LogRaceStart(Camera camera)
+        {
+            if (!connectionRequested) return;
+
+            LogRaceFrame("нажата кнопка «Играть»", camera);
+            StartCoroutine(LogRaceFrames(camera));
+        }
+
+        private IEnumerator LogRaceFrames(Camera camera)
+        {
+            yield return new WaitForEndOfFrame();
+            LogRaceFrame("конец первого кадра после закрытия меню", camera);
+
+            int firstFrame = Time.frameCount;
+            float startTime = Time.realtimeSinceStartup;
+            yield return new WaitForSecondsRealtime(2f);
+            float fps = (Time.frameCount - firstFrame) / (Time.realtimeSinceStartup - startTime);
+            LogRaceFrame($"заезд, средняя частота {fps:F1} кадр/с", camera);
+        }
+
+        private void LogRaceFrame(string phase, Camera camera)
+        {
+            bool displayRunning = display != null && display.running;
+            int renderPasses = displayRunning ? display.GetRenderPassCount() : 0;
+            Debug.Log($"OpenXR: {phase}. {Status}; XR-дисплей={displayRunning}, проходов={renderPasses}, " +
+                $"стерео={camera.stereoEnabled}, камера активна={camera.isActiveAndEnabled}, " +
+                $"координаты камеры={camera.transform.position:F2}, timeScale={Time.timeScale}, API={SystemInfo.graphicsDeviceType}.");
         }
 
         private void TrackHead()

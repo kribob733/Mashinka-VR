@@ -1,3 +1,4 @@
+using QuestVR;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -30,6 +31,12 @@ public sealed class MainMenu : MonoBehaviour
 
     public void Play()
     {
+        if (!IsOpen) return;
+
+        Camera camera = Camera.main;
+        if (camera != null && camera.TryGetComponent(out SeatedVR vr))
+            vr.LogRaceStart(camera);
+
         music.Stop();
         menuPanel.SetActive(false);
         settingsPanel.SetActive(false);
