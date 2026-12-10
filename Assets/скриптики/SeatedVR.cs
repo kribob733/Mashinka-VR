@@ -1,32 +1,36 @@
 using System;
 using System.Collections;
+using Unity.XR.CoreUtils;
 using UnityEngine;
+using UnityEngine.SpatialTracking;
 using UnityEngine.XR;
 using UnityEngine.XR.Management;
 using UnityEngine.XR.OpenXR;
 
 namespace QuestVR
 {
-    [RequireComponent(typeof(Camera))]
+    [RequireComponent(typeof(Camera), typeof(TrackedPoseDriver))]
     public class SeatedVR : MonoBehaviour
     {
+        [SerializeField] private XROrigin origin;
+
+        private TrackedPoseDriver poseDriver;
         private XRManagerSettings manager;
         private XRDisplaySubsystem display;
         private bool ownsLoader;
         private bool connectionRequested;
         private Vector3 seat;
-        private Quaternion seatRotation;
+        private Quaternion seatHeading;
         private bool headTracked;
-        private Vector3 centerPosition;
-        private Quaternion inverseCenterHeading;
         private bool needsCentering = true;
 
         internal string Status { get; private set; } = "выключен";
 
         private void Awake()
         {
-            seat = transform.localPosition;
-            seatRotation = transform.localRotation;
+            poseDriver = GetComponent<TrackedPoseDriver>();
+            seat = origin.transform.localPosition;
+            seatHeading = origin.transform.localRotation;
         }
 
         private IEnumerator Start()
@@ -39,8 +43,9 @@ namespace QuestVR
         private void Connect()
         {
             connectionRequested = true;
-            Disconnect();
-            transform.SetLocalPositionAndRotation(seat, seatRotation);
+            poseDriver.enabled = false;
+            origin.transform.SetLocalPositionAndRotation(seat, seatHeading);
+            StopSession();
             needsCentering = true;
             Application.runInBackground = true;
             manager = XRGeneralSettings.Instance?.Manager;
@@ -61,12 +66,12 @@ namespace QuestVR
             {
                 Status = "ошибка запуска сессии (F4 — повтор)";
                 Debug.LogWarning("OpenXR: не удалось запустить сессию " + OpenXRRuntime.name + ". Проверьте, что Quest Link запущен в шлеме.");
-                Disconnect();
+                StopSession();
                 return;
             }
 
             display = loader.GetLoadedSubsystem<XRDisplaySubsystem>();
-            loader.GetLoadedSubsystem<XRInputSubsystem>()?.TrySetTrackingOriginMode(TrackingOriginModeFlags.Device);
+            poseDriver.enabled = true;
             Status = "ожидание сессии Link (F4 — повтор)";
             Debug.Log("OpenXR: среда " + OpenXRRuntime.name + ", ожидание отслеживания шлема.");
             Application.onBeforeRender += TrackHead;
@@ -118,9 +123,7 @@ namespace QuestVR
             }
 
             var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
-            if (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
-                !head.TryGetFeatureValue(CommonUsages.centerEyePosition, out var position) ||
-                !head.TryGetFeatureValue(CommonUsages.centerEyeRotation, out var rotation))
+            if (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked)
             {
                 Status = "сессия активна, ожидание позы шлема";
                 return;
@@ -129,19 +132,19 @@ namespace QuestVR
             headTracked = true;
             if (needsCentering)
             {
-                centerPosition = position;
-                inverseCenterHeading = Quaternion.Inverse(Quaternion.Euler(0f, rotation.eulerAngles.y, 0f));
+                Transform originTransform = origin.transform;
+                Vector3 headPosition = origin.CameraInOriginSpacePos;
+                Quaternion headRotation = Quaternion.Inverse(originTransform.rotation) * transform.rotation;
+                Quaternion headHeading = Quaternion.Euler(0f, headRotation.eulerAngles.y, 0f);
+                Quaternion centeredHeading = seatHeading * Quaternion.Inverse(headHeading);
+                originTransform.SetLocalPositionAndRotation(seat - centeredHeading * headPosition, centeredHeading);
                 needsCentering = false;
                 Debug.Log("OpenXR: камера отцентрирована над сиденьем.");
             }
-
-            transform.SetLocalPositionAndRotation(
-                seat + inverseCenterHeading * (position - centerPosition),
-                inverseCenterHeading * rotation);
             Status = "шлем отслеживается (F3 — центр камеры)";
         }
 
-        private void Disconnect()
+        private void StopSession()
         {
             Application.onBeforeRender -= TrackHead;
             if (ownsLoader && manager.activeLoader != null) manager.DeinitializeLoader();
@@ -150,6 +153,6 @@ namespace QuestVR
             display = null;
         }
 
-        private void OnDestroy() => Disconnect();
+        private void OnDestroy() => StopSession();
     }
 }
