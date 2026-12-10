@@ -11,60 +11,91 @@ namespace QuestVR
     public class SeatedVR : MonoBehaviour
     {
         private XRManagerSettings manager;
+        private XRDisplaySubsystem display;
         private bool ownsLoader;
         private Vector3 seat;
+        private Quaternion seatRotation;
+        private bool headTracked;
         private Vector3 centerPosition;
         private Quaternion inverseCenterHeading;
         private bool needsCentering = true;
 
         internal string Status { get; private set; } = "выключен";
 
+        private void Awake()
+        {
+            seat = transform.localPosition;
+            seatRotation = transform.localRotation;
+        }
+
         private IEnumerator Start()
         {
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vr") < 0) yield break;
-
-            seat = transform.localPosition;
-            Status = "запуск OpenXR";
             yield return null;
+            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vr") >= 0)
+                Connect();
+        }
 
+        private void Connect()
+        {
+            Disconnect();
+            transform.SetLocalPositionAndRotation(seat, seatRotation);
+            needsCentering = true;
+            Application.runInBackground = true;
             manager = XRGeneralSettings.Instance?.Manager;
             if (manager != null && manager.activeLoader == null)
             {
                 manager.InitializeLoaderSync();
                 ownsLoader = manager.activeLoader != null;
-                if (ownsLoader) manager.StartSubsystems();
             }
 
             if (!(manager?.activeLoader is OpenXRLoader loader))
             {
-                Status = "недоступен, проверьте Quest Link";
+                Status = "среда недоступна (F4 — повтор)";
                 Debug.LogWarning("OpenXR недоступен. Проверьте подключение Quest Link и активную среду OpenXR.");
-                yield break;
+                return;
             }
 
-            Application.runInBackground = true;
+            if (ownsLoader && !loader.Start())
+            {
+                Status = "ошибка запуска сессии (F4 — повтор)";
+                Debug.LogWarning("OpenXR: не удалось запустить сессию " + OpenXRRuntime.name + ". Проверьте, что Quest Link запущен в шлеме.");
+                Disconnect();
+                return;
+            }
+
+            display = loader.GetLoadedSubsystem<XRDisplaySubsystem>();
             loader.GetLoadedSubsystem<XRInputSubsystem>()?.TrySetTrackingOriginMode(TrackingOriginModeFlags.Device);
-            Status = "ожидание позы шлема";
-            Debug.Log("OpenXR: запущен " + OpenXRRuntime.name);
+            Status = "ожидание сессии Link (F4 — повтор)";
+            Debug.Log("OpenXR: среда " + OpenXRRuntime.name + ", ожидание отслеживания шлема.");
             Application.onBeforeRender += TrackHead;
         }
 
         private void Update()
         {
             if (Input.GetKeyDown(KeyCode.F3)) needsCentering = true;
+            if (Input.GetKeyDown(KeyCode.F4) && (display == null || !display.running || !headTracked))
+                Connect();
         }
 
         private void TrackHead()
         {
+            headTracked = false;
+            if (display == null || !display.running)
+            {
+                Status = "ожидание сессии Link (F4 — повтор)";
+                return;
+            }
+
             var head = InputDevices.GetDeviceAtXRNode(XRNode.Head);
             if (!head.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
                 !head.TryGetFeatureValue(CommonUsages.centerEyePosition, out var position) ||
                 !head.TryGetFeatureValue(CommonUsages.centerEyeRotation, out var rotation))
             {
-                Status = "ожидание позы шлема";
+                Status = "сессия активна, ожидание позы шлема";
                 return;
             }
 
+            headTracked = true;
             if (needsCentering)
             {
                 centerPosition = position;
@@ -79,10 +110,15 @@ namespace QuestVR
             Status = "шлем отслеживается (F3 — центр камеры)";
         }
 
-        private void OnDestroy()
+        private void Disconnect()
         {
             Application.onBeforeRender -= TrackHead;
             if (ownsLoader && manager.activeLoader != null) manager.DeinitializeLoader();
+            ownsLoader = false;
+            headTracked = false;
+            display = null;
         }
+
+        private void OnDestroy() => Disconnect();
     }
 }
