@@ -36,8 +36,14 @@ namespace QuestVR
         private IEnumerator Start()
         {
             yield return null;
-            if (Array.IndexOf(Environment.GetCommandLineArgs(), "-vr") >= 0)
-                Connect();
+            string[] args = Environment.GetCommandLineArgs();
+            if (Array.IndexOf(args, "-no-vr") >= 0) yield break;
+
+            if (Application.platform != RuntimePlatform.WindowsPlayer && Array.IndexOf(args, "-vr") < 0)
+                yield break;
+
+            Debug.Log("OpenXR: автоматическое подключение при запуске игры.");
+            Connect();
         }
 
         private void Connect()
