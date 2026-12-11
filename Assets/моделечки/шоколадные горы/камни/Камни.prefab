@@ -340,7 +340,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 8e9cfce1ff75ef045a4379e313774185, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::brbrbrbr
+  m_EditorClassIdentifier: Assembly-CSharp::GravelZone
 --- !u!1 &8062490700184608902
 GameObject:
   m_ObjectHideFlags: 0

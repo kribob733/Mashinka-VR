@@ -22,11 +22,10 @@ public sealed class KeyboardDrivingTest : MonoBehaviour
         bool left = keyboard.aKey.isPressed;
         bool right = keyboard.dKey.isPressed;
         bool accelerate = keyboard.wKey.isPressed || keyboard.yKey.isPressed;
-        bool braking = keyboard.sKey.isPressed;
+        brake = keyboard.sKey.isPressed ? 1f : 0f;
 
         steering = (right ? 1f : 0f) - (left ? 1f : 0f);
         gas = accelerate ? 1f : 0f;
-        brake = braking ? 1f : 0f;
-        return left || right || accelerate || braking;
+        return left || right || accelerate || brake > 0f;
     }
 }

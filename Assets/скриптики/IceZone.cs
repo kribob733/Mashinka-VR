@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(BoxCollider))]
-public class zanos : MonoBehaviour
+public class IceZone : MonoBehaviour
 {
     [SerializeField, Range(0.1f, 1f)] private float speedMultiplier = 0.88f;
     [SerializeField, Min(0f)] private float slideGrip = 1.1f;

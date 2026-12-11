@@ -26,8 +26,8 @@ public sealed class BhapticsCarFeedback : MonoBehaviour
 
     private void PlayHaptic(string eventId)
     {
-        float intensity = eventId is "car_impact" or "road_bump" or "car_boost" ? 1.45f : 1.25f;
-        BhapticsLibrary.PlayParam(eventId, intensity: intensity, duration: 1.1f, requestId: 701);
+        bool strongPulse = eventId is "car_impact" or "road_bump" or "car_boost";
+        BhapticsLibrary.PlayParam(eventId, intensity: strongPulse ? 1.45f : 1.25f, duration: 1.1f, requestId: 701);
     }
 #endif
 }

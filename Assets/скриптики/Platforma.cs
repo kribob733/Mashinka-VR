@@ -3,13 +3,13 @@ using _4DOF;
 using UnityEngine;
 
 // Одна машина формирует один пакет для X-DOF на каждом шаге физики.
-[RequireComponent(typeof(Rigidbody), typeof(ay_bolna))]
+[RequireComponent(typeof(Rigidbody), typeof(CollisionImpact))]
 public class Platforma : MonoBehaviour
 {
     private const float RockDuration = 0.75f;
     private const string ModePreference = "XDOF.Mode";
     private readonly MotionTelemetrySender sender = new MotionTelemetrySender();
-    private ay_bolna impact;
+    private CollisionImpact impact;
     private Rigidbody body;
     private Vector3 previousVelocity;
     private float previousHeading;
@@ -25,7 +25,7 @@ public class Platforma : MonoBehaviour
     private void OnEnable()
     {
         body = GetComponent<Rigidbody>();
-        impact = GetComponent<ay_bolna>();
+        impact = GetComponent<CollisionImpact>();
         ResetMotion();
 #if UNITY_STANDALONE_WIN || UNITY_EDITOR_WIN
         string[] args = Environment.GetCommandLineArgs();
@@ -100,20 +100,14 @@ public class Platforma : MonoBehaviour
             return;
         }
 
-        float moving = Mathf.Clamp01(Mathf.Abs(speed) / 7f);
         Vector3 localAcceleration = transform.InverseTransformDirection((body.linearVelocity - previousVelocity) / step);
         float heading = transform.eulerAngles.y;
         float yaw = Mathf.DeltaAngle(previousHeading, heading) / step;
         previousVelocity = body.linearVelocity;
         previousHeading = heading;
 
-        float pitch = Mathf.Clamp(-acceleration * 0.12f, -0.75f, 0.8f) + pedalTilt * 0.53f - boostTilt * 1.65f;
-        float roll = steering * Mathf.Lerp(0.16f, 0.8f, moving) + icePush * 0.2f;
-        roll += moving * (Mathf.Clamp(yaw / 95f, -1f, 1f) * 0.64f -
-            Mathf.Clamp(sideSpeed / 3f, -1f, 1f) * 0.55f);
-        caramelTime = caramel ? caramelTime + step : 0f;
-        roll += Mathf.Sin(caramelTime * 3f) * 0.8f * Mathf.Clamp01(Mathf.Abs(speed));
-        currentRoll = Mathf.MoveTowards(currentRoll, roll, 8f * step);
+        float pitch = Mathf.Clamp(-acceleration * 0.12f, -0.75f, 0.8f) + pedalTilt * (pedalTilt < 0f ? 0.95f : 0.53f) - boostTilt * 2f;
+        UpdateRoll(steering, speed, sideSpeed, yaw, icePush, caramel, step);
         float rockElapsed = RockDuration - rockTime;
         float rockEnvelope = Mathf.SmoothStep(0f, 1f, Mathf.Min(rockElapsed / 0.08f, rockTime / 0.22f));
         float vibration = Mathf.Sin(rockElapsed * 2.4f * 2f * Mathf.PI) * rockEnvelope;
@@ -127,6 +121,17 @@ public class Platforma : MonoBehaviour
             twoDof ? 0f : Mathf.Clamp(acceleration, -3f, 3f),
             twoDof ? 0f : Mathf.Clamp(localAcceleration.x, -2f, 2f),
             twoDof ? 0f : Mathf.Clamp(localAcceleration.y * 0.15f + vibration * 1.4f, -1.5f, 1.5f));
+    }
+
+    private void UpdateRoll(float steering, float speed, float sideSpeed, float yaw, float icePush, bool caramel, float step)
+    {
+        float moving = Mathf.Clamp01(Mathf.Abs(speed) / 7f);
+        float roll = steering * Mathf.Lerp(0.16f, 0.8f, moving) + icePush * 0.4f;
+        roll += moving * (Mathf.Clamp(yaw / 95f, -1f, 1f) * 0.88f -
+            Mathf.Clamp(sideSpeed / 3f, -1f, 1f) * 0.85f);
+        caramelTime = caramel ? caramelTime + step : 0f;
+        roll += Mathf.Sin(caramelTime * 3f) * 0.8f * Mathf.Clamp01(Mathf.Abs(speed));
+        currentRoll = Mathf.MoveTowards(currentRoll, roll, 8f * step);
     }
 
     internal void NoGround() => ResetMotion();

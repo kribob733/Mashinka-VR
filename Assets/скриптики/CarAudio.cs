@@ -49,8 +49,8 @@ public sealed class CarAudio : MonoBehaviour
 
         if (!driving)
         {
-            acceleration.volume = rolling.volume = gravel.volume = 0f;
-            ice.volume = 0f;
+            acceleration.volume = rolling.volume = gravel.volume = ice.volume = 0f;
+
             driving = true;
         }
 
@@ -65,7 +65,7 @@ public sealed class CarAudio : MonoBehaviour
         float blend = 1f - Mathf.Exp(-10f * Time.deltaTime);
         if (sliding && !ice.isPlaying) ice.Play();
         ice.volume = Mathf.Lerp(ice.volume, car.IceSlip * 0.37f, blend);
-        if (car.IceSlip == 0f && ice.volume < 0.005f && ice.isPlaying) ice.Stop();
+        if (!sliding && ice.volume < 0.005f && ice.isPlaying) ice.Stop();
     }
 
     internal void TouchGravel() => gravelUntil = Time.time + GravelGap;

@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(BoxCollider))]
-public class brbrbrbr : MonoBehaviour
+public class GravelZone : MonoBehaviour
 {
     private void OnTriggerStay(Collider other)
     {

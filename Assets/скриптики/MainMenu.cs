@@ -24,6 +24,11 @@ public sealed class MainMenu : MonoBehaviour
         IsOpen = true;
         Time.timeScale = 0f;
         float volume = Mathf.Clamp01(PlayerPrefs.GetFloat(MusicVolumeKey, music.volume));
+        AudioListener.volume = PlayerPrefs.GetInt("MuteAll", 0) == 1 ? 0f : 1f;
+        volumeLabel.raycastTarget = true;
+        var muteButton = volumeLabel.gameObject.AddComponent<Button>();
+        muteButton.targetGraphic = volumeLabel;
+        muteButton.onClick.AddListener(ToggleMute);
         musicSlider.SetValueWithoutNotify(volume);
         ApplyVolume(volume);
     }
@@ -31,6 +36,44 @@ public sealed class MainMenu : MonoBehaviour
     private void Start()
     {
         playButton.Select();
+    }
+
+    private Selectable CurrentSelection()
+    {
+        var events = UnityEngine.EventSystems.EventSystem.current;
+        var selected = events == null ? null : events.currentSelectedGameObject;
+        if (selected != null && selected.activeInHierarchy && selected.TryGetComponent<Selectable>(out var control))
+            return control;
+        return settingsPanel.activeSelf ? (Selectable)musicSlider : playButton;
+    }
+
+    private const byte Up = 1, Right = 2, Left = 8;
+    internal const byte Down = 4;
+
+    public void MoveSelection(byte direction)
+    {
+        if (!IsOpen || exiting) return;
+        var current = CurrentSelection();
+        if (current == musicSlider && (direction == Right || direction == Left))
+        {
+            musicSlider.value += direction == Right ? 0.1f : -0.1f;
+            return;
+        }
+        var panel = settingsPanel.activeSelf ? settingsPanel : menuPanel;
+        var controls = panel.GetComponentsInChildren<Selectable>();
+        if (controls.Length == 0) return;
+        int index = System.Array.IndexOf(controls, current);
+        int delta = direction == Up || direction == Left ? -1 : 1;
+        controls[(index + delta + controls.Length) % controls.Length].Select();
+    }
+
+    public void ConfirmSelection()
+    {
+        if (!IsOpen || exiting) return;
+        var selected = CurrentSelection();
+        if (selected is Button button && button.IsInteractable()) button.onClick.Invoke();
+        else if (selected == musicSlider)
+            musicSlider.value = musicSlider.value >= 0.99f ? 0f : musicSlider.value + 0.1f;
     }
 
     public void Play()
@@ -74,6 +117,20 @@ public sealed class MainMenu : MonoBehaviour
         PlayerPrefs.SetFloat(MusicVolumeKey, volume);
     }
 
+    private void Update()
+    {
+        if (Input.GetKeyDown(KeyCode.M)) ToggleMute();
+    }
+
+    private void ToggleMute()
+    {
+        bool muted = AudioListener.volume > 0f;
+        AudioListener.volume = muted ? 0f : 1f;
+        PlayerPrefs.SetInt("MuteAll", muted ? 1 : 0);
+        PlayerPrefs.Save();
+        ApplyVolume(music.volume);
+    }
+
     public void Exit()
     {
         if (exiting) return;
@@ -96,7 +153,7 @@ public sealed class MainMenu : MonoBehaviour
     private void ApplyVolume(float volume)
     {
         music.volume = volume;
-        volumeLabel.text = $"{Mathf.RoundToInt(volume * 100f)}%";
+        volumeLabel.text = AudioListener.volume == 0f ? "Без звука" : $"{Mathf.RoundToInt(volume * 100f)}% ♫";
     }
 
     private void OnDestroy()

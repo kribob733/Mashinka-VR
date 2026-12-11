@@ -2,10 +2,10 @@ using UnityEngine;
 
 
 [RequireComponent(typeof(Vodila))]
-public class ay_bolna : MonoBehaviour
+public class CollisionImpact : MonoBehaviour
 {
     private const float AttackTime = 0.04f;
-    private const float PeakTime = 0.10f;
+    private const float PeakTime = 0.14f;
     private const float EndTime = 0.36f;
     private const float MaxImpactPitch = 2f;
 
@@ -52,7 +52,7 @@ public class ay_bolna : MonoBehaviour
         if (impactSpeed < 0.6f || impactTime < PeakTime)
             return;
 
-        peakPitch = Mathf.Lerp(0.5f, MaxImpactPitch, Mathf.InverseLerp(0.6f, 12f, impactSpeed));
+        peakPitch = Mathf.Lerp(0.85f, MaxImpactPitch, Mathf.InverseLerp(0.6f, 9f, impactSpeed));
         impactTime = 0f;
         car.EmitDrivingEvent("car_impact");
     }

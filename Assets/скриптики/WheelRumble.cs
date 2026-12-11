@@ -28,19 +28,19 @@ namespace MOZA
             {
                 CloseDevice();
                 joystick = wheel;
-                OpenDevice(wheel);
+                OpenDevice();
             }
 
             if (device != IntPtr.Zero)
                 SDL_HapticRumblePlay(device, 0.12f, 160);
         }
 
-        private void OpenDevice(IntPtr wheel)
+        private void OpenDevice()
         {
             if (!initialized) initialized = SDL_InitSubSystem(Haptic) == 0;
-            if (!initialized || SDL_JoystickIsHaptic(wheel) != 1) return;
+            if (!initialized || SDL_JoystickIsHaptic(joystick) != 1) return;
 
-            device = SDL_HapticOpenFromJoystick(wheel);
+            device = SDL_HapticOpenFromJoystick(joystick);
             if (device == IntPtr.Zero) return;
             if (SDL_HapticRumbleSupported(device) == 1 && SDL_HapticRumbleInit(device) == 0) return;
 

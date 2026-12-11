@@ -28,7 +28,7 @@ public class Vodila : MonoBehaviour
     private Vector3[] probeOffsets;
     private Vector3[] groundPoints = new Vector3[4];
     private bool touchesCaramel;
-    private zanos touchedIce;
+    private IceZone touchedIce;
     private float iceTime;
     private float boostTimeRemaining;
     private float boostTiltTime;
@@ -107,7 +107,7 @@ public class Vodila : MonoBehaviour
         EmitDrivingEvent("car_boost");
     }
 
-    internal void TouchIce(zanos ice)
+    internal void TouchIce(IceZone ice)
     {
         touchedIce = ice;
     }
@@ -116,7 +116,7 @@ public class Vodila : MonoBehaviour
     {
         bool caramel = touchesCaramel;
         if (caramel) steering *= CaramelSteering;
-        zanos ice = caramel ? null : touchedIce;
+        IceZone ice = caramel ? null : touchedIce;
         touchedIce = null;
         if (ice == null)
             iceTime = 0f;
@@ -160,7 +160,42 @@ public class Vodila : MonoBehaviour
         EmitOnEntry(caramel, ref onCaramel, "caramel_enter");
         EmitOnEntry(ice != null, ref onIce, "ice_enter");
 
-        float targetSpeed = 0f;
+        // Чем выше скорость и сильнее поворот, тем медленнее гасится боковое скольжение.
+        float drift = Mathf.InverseLerp(DriftStartSpeed, TopSpeed, speed) * Mathf.Abs(steering);
+        float grip = Mathf.Lerp(14f, 9f, drift);
+        float sidePush = 0f;
+        if (ice != null)
+        {
+            grip = ice.Grip;
+            steering = ice.SteerOnIce(steering, iceTime, speed, out sidePush);
+            iceTime += step;
+        }
+        float nextSpeed = NextSpeed(speed, speedLimit, pedal, brake, boosting, step, out float targetSpeed);
+        float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, grip * step) + sidePush * step;
+        IceSlip = ice == null ? 0f : Mathf.InverseLerp(0.06f, 0.75f, Mathf.Abs(nextSideSpeed))
+            * Mathf.InverseLerp(0.5f, 3f, Mathf.Abs(speed));
+        Vector3 roadVelocity = Vector3.ClampMagnitude(forward * nextSpeed + right * nextSideSpeed, speedLimit);
+        float heightSpeed = FollowRoadHeight(normal, surfacePoint, step);
+        platform.Send((nextSpeed - speed) / step, steering, speed, sideSpeed, pedalTilt, boostTilt, caramel, sidePush, step);
+        body.linearVelocity = roadVelocity + normal * heightSpeed;
+
+        // Тяга позволяет повернуть даже при трогании с места.
+        float turnRate = Mathf.Lerp(105f, 55f, Mathf.Abs(speed) / TopSpeed);
+        float steeringStrength = Mathf.InverseLerp(0.15f, 1.5f, Mathf.Abs(speed));
+        float direction = Mathf.Sign(speed);
+        if (targetSpeed != 0f)
+        {
+            steeringStrength = Mathf.Max(steeringStrength, 0.6f);
+            direction = Mathf.Sign(targetSpeed);
+        }
+        forward = Quaternion.AngleAxis(steering * turnRate * steeringStrength * direction * step, normal) * forward;
+        body.MoveRotation(Quaternion.LookRotation(
+            Vector3.ProjectOnPlane(forward, smoothedNormal), smoothedNormal));
+    }
+
+    private float NextSpeed(float speed, float speedLimit, float pedal, float brake, bool boosting, float step, out float targetSpeed)
+    {
+        targetSpeed = 0f;
         float acceleration = 2f;
         if (boosting)
         {
@@ -190,38 +225,7 @@ public class Vodila : MonoBehaviour
             targetSpeed = 0f;
             acceleration = 10f;
         }
-
-        // Чем выше скорость и сильнее поворот, тем медленнее гасится боковое скольжение.
-        float drift = Mathf.InverseLerp(DriftStartSpeed, TopSpeed, speed) * Mathf.Abs(steering);
-        float grip = Mathf.Lerp(14f, 9f, drift);
-        float sidePush = 0f;
-        if (ice != null)
-        {
-            grip = ice.Grip;
-            steering = ice.SteerOnIce(steering, iceTime, speed, out sidePush);
-            iceTime += step;
-        }
-        float nextSpeed = Mathf.MoveTowards(speed, targetSpeed, acceleration * step);
-        float nextSideSpeed = Mathf.MoveTowards(sideSpeed, 0f, grip * step) + sidePush * step;
-        IceSlip = ice == null ? 0f : Mathf.InverseLerp(0.06f, 0.75f, Mathf.Abs(nextSideSpeed))
-            * Mathf.InverseLerp(0.5f, 3f, Mathf.Abs(speed));
-        Vector3 roadVelocity = Vector3.ClampMagnitude(forward * nextSpeed + right * nextSideSpeed, speedLimit);
-        float heightSpeed = FollowRoadHeight(normal, surfacePoint, step);
-        platform.Send((nextSpeed - speed) / step, steering, speed, sideSpeed, pedalTilt, boostTilt, caramel, sidePush, step);
-        body.linearVelocity = roadVelocity + normal * heightSpeed;
-
-        // Тяга позволяет повернуть даже при трогании с места.
-        float turnRate = Mathf.Lerp(105f, 55f, Mathf.Abs(speed) / TopSpeed);
-        float steeringStrength = Mathf.InverseLerp(0.15f, 1.5f, Mathf.Abs(speed));
-        float direction = Mathf.Sign(speed);
-        if (targetSpeed != 0f)
-        {
-            steeringStrength = Mathf.Max(steeringStrength, 0.6f);
-            direction = Mathf.Sign(targetSpeed);
-        }
-        forward = Quaternion.AngleAxis(steering * turnRate * steeringStrength * direction * step, normal) * forward;
-        body.MoveRotation(Quaternion.LookRotation(
-            Vector3.ProjectOnPlane(forward, smoothedNormal), smoothedNormal));
+        return Mathf.MoveTowards(speed, targetSpeed, acceleration * step);
     }
 
     private float FollowRoadHeight(Vector3 normal, Vector3 surfacePoint, float step)

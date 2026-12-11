@@ -8,6 +8,15 @@ namespace MOZA
     public class WheelInput : MonoBehaviour
     {
         const string Lib = "SDL2";
+        [DllImport(Lib)] static extern int SDL_JoystickNumButtons(IntPtr device);
+        [DllImport(Lib)] static extern byte SDL_JoystickGetButton(IntPtr device, int button);
+        [DllImport(Lib)] static extern int SDL_JoystickNumHats(IntPtr device);
+        [DllImport(Lib)] static extern byte SDL_JoystickGetHat(IntPtr device, int hat);
+        IntPtr menuWheel;
+        bool[] heldButtons;
+        byte previousHat;
+        int startButton;
+        MainMenu menu;
         const uint Joystick = 0x200;
         [DllImport(Lib)] static extern int SDL_InitSubSystem(uint flags);
         [DllImport(Lib)] static extern void SDL_QuitSubSystem(uint flags);
@@ -64,6 +73,7 @@ namespace MOZA
             wheelRumble.CloseDevice();
             foreach (var handle in devices.Values) SDL_JoystickClose(handle);
             devices.Clear();
+            menuWheel = IntPtr.Zero;
             SDL_PumpEvents();
             for (int i=0; i<SDL_NumJoysticks(); i++)
             {
@@ -79,6 +89,15 @@ namespace MOZA
                 string id = name;
                 for (int n=2; devices.ContainsKey(id); n++) id = name + " #" + n;
                 devices.Add(id,handle);
+                if (menuWheel == IntPtr.Zero && name.IndexOf("MOZA", StringComparison.OrdinalIgnoreCase) >= 0 && SDL_JoystickNumButtons(handle) > 0)
+                {
+                    menuWheel = handle;
+                    heldButtons = new bool[SDL_JoystickNumButtons(handle)];
+                    for (int b = 0; b < heldButtons.Length; b++)
+                        heldButtons[b] = SDL_JoystickGetButton(handle, b) != 0;
+                    startButton = PlayerPrefs.GetInt("MOZA.Start." + name, -1);
+                    menu = FindFirstObjectByType<MainMenu>();
+                }
                 Debug.Log("Устройство ввода: " + id + ", осей: " + SDL_JoystickNumAxes(handle));
             }
         }
@@ -92,10 +111,38 @@ namespace MOZA
                 SDL_FlushEvents(0x600,0x6ff);
             }
 
-            if (MainMenu.IsOpen) return;
+            if (MainMenu.IsOpen)
+            {
+                ReadMenuButtons();
+                return;
+            }
             if (Input.GetKeyDown(KeyCode.F2)) showSettings = !showSettings;
             if (showSettings && initialized && step >= 0 && Input.GetKeyDown(KeyCode.Return))
                 Capture();
+        }
+
+        void ReadMenuButtons()
+        {
+            if (menuWheel == IntPtr.Zero || menu == null || SDL_JoystickGetAttached(menuWheel) == 0) return;
+            byte hat = SDL_JoystickNumHats(menuWheel) > 0 ? SDL_JoystickGetHat(menuWheel, 0) : (byte)0;
+            if (hat != previousHat && hat != 0) menu.MoveSelection(hat);
+            previousHat = hat;
+            for (int b = 0; b < heldButtons.Length; b++)
+            {
+                bool pressed = SDL_JoystickGetButton(menuWheel, b) != 0;
+                bool clicked = pressed && !heldButtons[b];
+                heldButtons[b] = pressed;
+                if (!clicked || !MainMenu.IsOpen) continue;
+                if (startButton < 0)
+                {
+                    startButton = b;
+                    string name = Marshal.PtrToStringUTF8(SDL_JoystickName(menuWheel));
+                    PlayerPrefs.SetInt("MOZA.Start." + name, b);
+                    PlayerPrefs.Save();
+                }
+                if (b == startButton) menu.ConfirmSelection();
+                else menu.MoveSelection(MainMenu.Down);
+            }
         }
 
         void BeginConflictRepair()
@@ -162,36 +209,47 @@ namespace MOZA
             wheelRumble.Play(devices[profile.axes[0].device]);
         }
 
+        void ReadRestPositions()
+        {
+            Scan();
+            SDL_JoystickUpdate();
+            neutral.Clear();
+            foreach (var pair in devices)
+                for(int i=0;i<SDL_JoystickNumAxes(pair.Value);i++)
+                    neutral.Add(new Axis {device=pair.Key,index=i,rest=SDL_JoystickGetAxis(pair.Value,i)});
+        }
+
+        Axis FindMovedAxis()
+        {
+            int largestMovement = 2500;
+            Axis chosen=null;
+            foreach(var a in neutral)
+            {
+                if (step==1 && steeringOnly && (Same(a,profile.axes[1]) || Same(a,profile.axes[2]))) continue;
+                if (step > 1 && Same(a, profile.axes[0])) continue;
+                if (step == 3 && Same(a, profile.axes[1])) continue;
+                var h=devices[a.device];
+                if(SDL_JoystickGetAttached(h)==0) continue;
+                int value=SDL_JoystickGetAxis(h,a.index);
+                int delta=Math.Abs(value-a.rest);
+                if (delta <= largestMovement) continue;
+                largestMovement = delta;
+                chosen=new Axis {device=a.device,index=a.index,rest=a.rest,end=value};
+            }
+            return chosen;
+        }
+
         void Capture()
         {
             if (step==0)
             {
-                Scan();
-                SDL_JoystickUpdate();
-                neutral.Clear();
-                foreach (var pair in devices)
-                    for(int i=0;i<SDL_JoystickNumAxes(pair.Value);i++)
-                        neutral.Add(new Axis {device=pair.Key,index=i,rest=SDL_JoystickGetAxis(pair.Value,i)});
+                ReadRestPositions();
                 if(neutral.Count==0) {message="Оси не обнаружены. Проверьте устройства в joy.cpl.";return;}
                 if (!steeringOnly) profile=new Profile();
             }
             else
             {
-                int largest=2500;
-                Axis chosen=null;
-                foreach(var a in neutral)
-                {
-                    if (step==1 && steeringOnly && (Same(a,profile.axes[1]) || Same(a,profile.axes[2]))) continue;
-                    if (step > 1 && Same(a, profile.axes[0])) continue;
-                    if (step == 3 && Same(a, profile.axes[1])) continue;
-                    var h=devices[a.device];
-                    if(SDL_JoystickGetAttached(h)==0) continue;
-                    int value=SDL_JoystickGetAxis(h,a.index);
-                    int delta=Math.Abs(value-a.rest);
-                    if(delta<=largest) continue;
-                    largest=delta;
-                    chosen=new Axis {device=a.device,index=a.index,rest=a.rest,end=value};
-                }
+                Axis chosen = FindMovedAxis();
                 if (chosen == null)
                 {
                     message = "Свободная ось не обнаружена. Проверьте, что руль, газ и тормоз видны как отдельные оси в joy.cpl.";

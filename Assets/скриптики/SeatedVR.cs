@@ -94,12 +94,12 @@ namespace QuestVR
         {
             if (!connectionRequested) return;
 
-            LogRaceFrame("нажата кнопка «Играть»", camera);
             StartCoroutine(LogRaceFrames(camera));
         }
 
         private IEnumerator LogRaceFrames(Camera camera)
         {
+            LogRaceFrame("нажата кнопка «Играть»", camera);
             yield return new WaitForEndOfFrame();
             LogRaceFrame("конец первого кадра после закрытия меню", camera);
 

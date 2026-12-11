@@ -9,6 +9,7 @@ public class ZoneCounter : MonoBehaviour
 
     private Rigidbody car;
     private int zonesPassed;
+    internal int ZoneCount => zoneLines.Length;
 
     private void Awake()
     {

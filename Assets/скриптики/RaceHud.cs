@@ -40,7 +40,8 @@ public sealed class RaceHud : MonoBehaviour
         body.position = startPosition;
         body.rotation = startRotation;
         StopCar();
-        SetCard(progress, "Зоны 0 / 4");
+        int zoneCount = car.GetComponent<ZoneCounter>().ZoneCount;
+        SetCard(progress, $"Зоны 0 / {zoneCount}");
 
         double audioStart = AudioSettings.dspTime + 0.08;
         double fallbackStart = Time.realtimeSinceStartupAsDouble + 0.18;
@@ -53,7 +54,7 @@ public sealed class RaceHud : MonoBehaviour
             SetCard(raceMessage, beat == 0 ? "СТАРТ!" : beat.ToString());
         }
 
-        ShowZone(0, 4);
+        ShowZone(0, zoneCount);
         Racing = true;
         Time.timeScale = 1f;
         yield return new WaitForSecondsRealtime(0.8f);

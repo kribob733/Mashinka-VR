@@ -1,7 +1,7 @@
 using UnityEngine;
 
 [RequireComponent(typeof(BoxCollider))]
-public class ylet : MonoBehaviour
+public class BoostPad : MonoBehaviour
 {
     private void OnTriggerEnter(Collider other)
     {

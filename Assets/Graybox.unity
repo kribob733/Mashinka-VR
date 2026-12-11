@@ -3770,7 +3770,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &137052485
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -6921,7 +6921,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &230515732
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -13330,7 +13330,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 82062ccf972bea94497dd186638d88d0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::zanos
+  m_EditorClassIdentifier: Assembly-CSharp::IceZone
   speedMultiplier: 0.88
   slideGrip: 1.1
   steeringMultiplier: 0.65
@@ -14302,7 +14302,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 82062ccf972bea94497dd186638d88d0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::zanos
+  m_EditorClassIdentifier: Assembly-CSharp::IceZone
   speedMultiplier: 0.88
   slideGrip: 1.1
   steeringMultiplier: 0.65
@@ -17466,7 +17466,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &517041541
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -24225,7 +24225,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &688923602
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -25094,7 +25094,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &705653504
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -31990,7 +31990,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 82062ccf972bea94497dd186638d88d0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::zanos
+  m_EditorClassIdentifier: Assembly-CSharp::IceZone
   speedMultiplier: 0.88
   slideGrip: 1.1
   steeringMultiplier: 0.65
@@ -32358,7 +32358,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 82062ccf972bea94497dd186638d88d0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::zanos
+  m_EditorClassIdentifier: Assembly-CSharp::IceZone
   speedMultiplier: 0.88
   slideGrip: 1.1
   steeringMultiplier: 0.65
@@ -34619,7 +34619,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: c2d8c383f3d5a6a4c9032339216d8764, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ay_bolna
+  m_EditorClassIdentifier: Assembly-CSharp::CollisionImpact
   roadSurfaces:
   - {fileID: 913344011}
   - {fileID: 552747007}
@@ -38708,7 +38708,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &1136904107
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -45982,7 +45982,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &1380988570
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -48327,7 +48327,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &1461633218
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -49971,7 +49971,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &1518947570
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -57919,7 +57919,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &1770728474
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -65171,7 +65171,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2f3e4135575f2864e81ccee4e8526493, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::ylet
+  m_EditorClassIdentifier: Assembly-CSharp::BoostPad
 --- !u!65 &2035227307
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -66886,7 +66886,7 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 82062ccf972bea94497dd186638d88d0, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::zanos
+  m_EditorClassIdentifier: Assembly-CSharp::IceZone
   speedMultiplier: 0.88
   slideGrip: 1.1
   steeringMultiplier: 0.65
