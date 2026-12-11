@@ -130,7 +130,7 @@ namespace MOZA
             if (HasConflict()) { BeginConflictRepair(); return; }
             turn = Value(0);
             // Усиливаем отклик возле центра, сохраняя полный диапазон оси.
-            turn *= 1.7f - 0.7f * Mathf.Abs(turn);
+            turn *= 1.85f - 0.85f * Mathf.Abs(turn);
             gas = Mathf.Max(0f, Value(1));
             brake = Mathf.Max(0f, Value(2));
         }

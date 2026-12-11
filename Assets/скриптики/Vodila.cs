@@ -5,18 +5,20 @@ using UnityEngine;
 [RequireComponent(typeof(Rigidbody), typeof(BoxCollider))]
 public class Vodila : MonoBehaviour
 {
-    private const float TopSpeed = 70f / 3.6f;
-    private const float BoostSpeed = 95f / 3.6f;
-    private const float BoostDuration = 2f;
+    private const float TopSpeed = 76f / 3.6f;
+    private const float BoostSpeed = 105f / 3.6f;
+    private const float BoostDuration = 3f;
+    private const float BoostTiltDuration = 0.44f;
     private const float CaramelSpeed = 6f / 3.6f;
     private const float CaramelSteering = 0.32f;
     private const float DriftStartSpeed = 40f / 3.6f;
-    private const float AccelerationTime = 4f;
+    private const float AccelerationTime = 3.6f;
     private const float ReverseSpeed = 15f / 3.6f;
     private const float ReverseAccelerationTime = 1.75f;
 
     [Tooltip("Коллайдеры дороги, бордюров и земли.")]
     [SerializeField] private Collider[] groundSurfaces = new Collider[0];
+    [SerializeField] private Transform cockpit;
 
     private WheelInput mozaInput;
     private Platforma platform;
@@ -29,6 +31,10 @@ public class Vodila : MonoBehaviour
     private zanos touchedIce;
     private float iceTime;
     private float boostTimeRemaining;
+    private float boostTiltTime;
+    private Quaternion cockpitRestRotation;
+    private float targetCockpitPitch;
+    private float cockpitPitch;
     private bool accelerating;
     private bool braking;
     private bool onCaramel;
@@ -60,6 +66,7 @@ public class Vodila : MonoBehaviour
         chassis = GetComponent<BoxCollider>();
         body.constraints = RigidbodyConstraints.FreezeRotation;
         smoothedNormal = body.rotation * Vector3.up;
+        if (cockpit != null) cockpitRestRotation = cockpit.localRotation;
 
         // Четыре точки проверки под передней и задней частью машины.
         float side = chassis.size.x * 0.35f;
@@ -71,6 +78,13 @@ public class Vodila : MonoBehaviour
             new Vector3(-side, 0f, end),
             new Vector3(side, 0f, end)
         };
+    }
+
+    private void Update()
+    {
+        if (cockpit == null) return;
+        cockpitPitch = Mathf.MoveTowards(cockpitPitch, targetCockpitPitch, 28f * Time.deltaTime);
+        cockpit.localRotation = cockpitRestRotation * Quaternion.Euler(cockpitPitch, 0f, 0f);
     }
 
     private void FixedUpdate()
@@ -89,6 +103,7 @@ public class Vodila : MonoBehaviour
     internal void StartBoost()
     {
         boostTimeRemaining = BoostDuration;
+        boostTiltTime = BoostTiltDuration;
         EmitDrivingEvent("car_boost");
     }
 
@@ -106,6 +121,7 @@ public class Vodila : MonoBehaviour
         if (ice == null)
             iceTime = 0f;
         boostTimeRemaining = brake > 0f ? 0f : Mathf.Max(0f, boostTimeRemaining - step);
+        boostTiltTime = Mathf.Max(0f, boostTiltTime - step);
         bool boosting = boostTimeRemaining > 0f && !caramel;
 
         // Клякса отмечает контакт заново на каждом шаге физики.
@@ -120,6 +136,7 @@ public class Vodila : MonoBehaviour
         {
             onCaramel = caramel;
             IceSlip = 0f;
+            targetCockpitPitch = 0f;
             platform.NoGround();
             return;
         }
@@ -132,6 +149,11 @@ public class Vodila : MonoBehaviour
         Vector3 velocity = body.linearVelocity;
         float speed = Vector3.Dot(velocity, forward);
         float sideSpeed = Vector3.Dot(velocity, right);
+        // Отдельный импульс запускается заново на каждой стрелке, даже если бонус скорости ещё действует.
+        float boostTilt = Mathf.Sin(Mathf.PI * boostTiltTime / BoostTiltDuration);
+        float pedalTilt = brake > 0f ? brake * Mathf.Clamp01(speed / 2f) : -pedal;
+        if (caramel) pedalTilt *= CaramelSteering;
+        targetCockpitPitch = pedalTilt * 2.4f - boostTilt * 4f;
 
         EmitOnEntry(pedal >= 0.1f && brake == 0f && !boosting, ref accelerating, "car_accelerate");
         EmitOnEntry(brake >= 0.1f && speed > 0.5f, ref braking, "car_brake");
@@ -143,7 +165,7 @@ public class Vodila : MonoBehaviour
         if (boosting)
         {
             targetSpeed = speedLimit;
-            acceleration = 80f;
+            acceleration = 85f;
         }
         else if (brake > 0f)
         {
@@ -185,7 +207,7 @@ public class Vodila : MonoBehaviour
             * Mathf.InverseLerp(0.5f, 3f, Mathf.Abs(speed));
         Vector3 roadVelocity = Vector3.ClampMagnitude(forward * nextSpeed + right * nextSideSpeed, speedLimit);
         float heightSpeed = FollowRoadHeight(normal, surfacePoint, step);
-        platform.Send((nextSpeed - speed) / step, steering, speed, boosting, caramel, sidePush, step);
+        platform.Send((nextSpeed - speed) / step, steering, speed, sideSpeed, pedalTilt, boostTilt, caramel, sidePush, step);
         body.linearVelocity = roadVelocity + normal * heightSpeed;
 
         // Тяга позволяет повернуть даже при трогании с места.
