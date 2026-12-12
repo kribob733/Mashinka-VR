@@ -15,6 +15,7 @@ public sealed class CarAudio : MonoBehaviour
     [SerializeField] private AudioSource rolling;
     [SerializeField] private AudioSource ice;
     [SerializeField] private AudioSource effects;
+    [SerializeField] private AudioSource raceMusic;
     [SerializeField] private AudioClip brake;
     [SerializeField] private AudioClip impact;
     [SerializeField] private AudioClip boost;
@@ -23,12 +24,14 @@ public sealed class CarAudio : MonoBehaviour
     private Vodila car;
     private Rigidbody body;
     private bool driving;
+    private float musicVolume;
     private float gravelUntil;
 
     private void Awake()
     {
         car = GetComponent<Vodila>();
         body = GetComponent<Rigidbody>();
+        musicVolume = raceMusic.volume;
     }
 
     private void OnEnable() => car.DrivingEvent += PlayEffect;
@@ -43,13 +46,15 @@ public sealed class CarAudio : MonoBehaviour
     {
         if (Time.timeScale == 0f)
         {
-            if (driving) StopAudio();
+            if (driving && !AudioListener.pause) StopAudio();
             return;
         }
 
         if (!driving)
         {
             acceleration.volume = rolling.volume = gravel.volume = ice.volume = 0f;
+            raceMusic.volume = musicVolume * MainMenu.MusicVolume;
+            if (raceMusic.clip != null) raceMusic.Play();
 
             driving = true;
         }
@@ -77,13 +82,15 @@ public sealed class CarAudio : MonoBehaviour
         if (!audible && source.volume == 0f && source.isPlaying) source.Stop();
     }
 
-    private void StopAudio()
+    internal void StopAudio()
     {
+        gravelUntil = 0f;
         gravel.Stop();
         acceleration.Stop();
         rolling.Stop();
         ice.Stop();
         effects.Stop();
+        raceMusic.Stop();
         driving = false;
     }
 

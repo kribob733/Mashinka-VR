@@ -76,6 +76,13 @@ public class Platforma : MonoBehaviour
     }
     public void Finish() { finished = true; ResetMotion(); }
 
+    internal void ResetRace()
+    {
+        finished = false;
+        impact.ResetImpact();
+        ResetMotion();
+    }
+
     private void ResetMotion()
     {
         previousVelocity = body.linearVelocity;

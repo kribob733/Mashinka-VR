@@ -24,6 +24,7 @@ public sealed class RaceHud : MonoBehaviour
     private float messageUntil;
 
     internal bool Racing { get; private set; }
+    internal event System.Action Finished;
 
     private void Awake()
     {
@@ -35,11 +36,27 @@ public sealed class RaceHud : MonoBehaviour
     private void OnEnable() => car.DrivingEvent += ShowRoadMessage;
     private void OnDisable() => car.DrivingEvent -= ShowRoadMessage;
 
-    private IEnumerator StartRace()
+    internal void ResetRace()
     {
+        StopAllCoroutines();
+        Racing = false;
+        Time.timeScale = 0f;
+        raceSounds.Stop();
+        car.GetComponent<CarAudio>().StopAudio();
         body.position = startPosition;
         body.rotation = startRotation;
         StopCar();
+        car.ResetDrive();
+        car.GetComponent<ZoneCounter>().ResetZones();
+        SetCard(finishMessage, null);
+        SetCard(raceMessage, null);
+        SetCard(zoneTip, null);
+        SetCard(roadMessage, null);
+        SetCard(progress, null);
+    }
+
+    private IEnumerator StartRace()
+    {
         int zoneCount = car.GetComponent<ZoneCounter>().ZoneCount;
         SetCard(progress, $"Зоны 0 / {zoneCount}");
 
@@ -57,11 +74,15 @@ public sealed class RaceHud : MonoBehaviour
         ShowZone(0, zoneCount);
         Racing = true;
         Time.timeScale = 1f;
-        yield return new WaitForSecondsRealtime(0.8f);
+        yield return new WaitForSeconds(0.8f);
         if (Racing) SetCard(raceMessage, null);
     }
 
-    internal void BeginCountdown() => StartCoroutine(StartRace());
+    internal void BeginCountdown()
+    {
+        ResetRace();
+        StartCoroutine(StartRace());
+    }
 
     internal void ShowZone(int zonesPassed, int zoneCount)
     {
@@ -76,7 +97,7 @@ public sealed class RaceHud : MonoBehaviour
             _ => null
         };
         SetCard(zoneTip, tip);
-        tipUntil = Time.unscaledTime + 5f;
+        tipUntil = Time.time + 5f;
         SetCard(roadMessage, null);
     }
 
@@ -88,6 +109,13 @@ public sealed class RaceHud : MonoBehaviour
         raceSounds.PlayOneShot(finishSound);
         SetCard(raceMessage, null);
         SetCard(finishMessage, "Поздравляем, вы достигли финиша!");
+        StartCoroutine(ShowFinishChoices());
+    }
+
+    private IEnumerator ShowFinishChoices()
+    {
+        yield return new WaitForSecondsRealtime(2f);
+        Finished?.Invoke();
     }
 
     private void ShowRoadMessage(string eventId)
@@ -106,14 +134,14 @@ public sealed class RaceHud : MonoBehaviour
         if (message == null) return;
 
         SetCard(roadMessage, message);
-        messageUntil = Time.unscaledTime + 2.5f;
+        messageUntil = Time.time + 2.5f;
     }
 
     private void Update()
     {
-        if (Time.unscaledTime >= tipUntil && zoneTip.transform.parent.gameObject.activeSelf)
+        if (Time.time >= tipUntil && zoneTip.transform.parent.gameObject.activeSelf)
             SetCard(zoneTip, null);
-        if (Time.unscaledTime >= messageUntil && roadMessage.transform.parent.gameObject.activeSelf)
+        if (Time.time >= messageUntil && roadMessage.transform.parent.gameObject.activeSelf)
             SetCard(roadMessage, null);
     }
 

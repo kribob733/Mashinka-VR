@@ -15,6 +15,8 @@ public class CollisionImpact : MonoBehaviour
     private float impactTime = EndTime;
     private Vodila car;
 
+    internal void ResetImpact() => impactTime = EndTime;
+
     private void Awake()
     {
         car = GetComponent<Vodila>();

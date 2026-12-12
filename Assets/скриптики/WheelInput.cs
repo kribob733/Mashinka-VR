@@ -111,11 +111,8 @@ namespace MOZA
                 SDL_FlushEvents(0x600,0x6ff);
             }
 
-            if (MainMenu.IsOpen)
-            {
-                ReadMenuButtons();
-                return;
-            }
+            ReadMenuButtons();
+            if (MainMenu.IsOpen) return;
             if (Input.GetKeyDown(KeyCode.F2)) showSettings = !showSettings;
             if (showSettings && initialized && step >= 0 && Input.GetKeyDown(KeyCode.Return))
                 Capture();
@@ -132,9 +129,10 @@ namespace MOZA
                 bool pressed = SDL_JoystickGetButton(menuWheel, b) != 0;
                 bool clicked = pressed && !heldButtons[b];
                 heldButtons[b] = pressed;
-                if (!clicked || !MainMenu.IsOpen) continue;
+                if (!clicked) continue;
                 if (startButton < 0)
                 {
+                    if (!MainMenu.IsOpen) continue;
                     startButton = b;
                     string name = Marshal.PtrToStringUTF8(SDL_JoystickName(menuWheel));
                     PlayerPrefs.SetInt("MOZA.Start." + name, b);

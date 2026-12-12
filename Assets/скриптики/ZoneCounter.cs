@@ -11,6 +11,12 @@ public class ZoneCounter : MonoBehaviour
     private int zonesPassed;
     internal int ZoneCount => zoneLines.Length;
 
+    internal void ResetZones()
+    {
+        zonesPassed = 0;
+        finishBarrier.enabled = true;
+    }
+
     private void Awake()
     {
         car = GetComponent<Rigidbody>();

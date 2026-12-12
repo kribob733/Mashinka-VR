@@ -80,6 +80,18 @@ public class Vodila : MonoBehaviour
         };
     }
 
+    internal void ResetDrive()
+    {
+        Throttle = Brake = IceSlip = 0f;
+        accelerating = braking = touchesCaramel = onCaramel = onIce = false;
+        touchedIce = null;
+        iceTime = boostTimeRemaining = boostTiltTime = 0f;
+        smoothedNormal = body.rotation * Vector3.up;
+        cockpitPitch = targetCockpitPitch = 0f;
+        if (cockpit != null) cockpit.localRotation = cockpitRestRotation;
+        platform.ResetRace();
+    }
+
     private void Update()
     {
         if (cockpit == null) return;
