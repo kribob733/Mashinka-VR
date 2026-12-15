@@ -68,7 +68,6 @@ namespace MOZA {
                 var handle = SDL_JoystickOpen(i);
                 if (handle == IntPtr.Zero) continue;
                 string name = Marshal.PtrToStringUTF8(SDL_JoystickName(handle)) ?? "USB";
-                // SDL видит устройства напрямую, даже без фирменного плагина.
                 if (SDL_JoystickGetVendor(handle) == 0x046d || name.IndexOf("Logitech", StringComparison.OrdinalIgnoreCase) >= 0) {
                     SDL_JoystickClose(handle);
                     continue;
@@ -142,7 +141,6 @@ namespace MOZA {
             if (step >= 0 || !Ready()) return;
             if (HasConflict()) { BeginConflictRepair(); return; }
             turn = Value(0);
-            // Усиливаем отклик возле центра, сохраняя полный диапазон оси.
             turn *= 1.85f - 0.85f * Mathf.Abs(turn);
             gas = Mathf.Max(0f, Value(1));
             brake = Mathf.Max(0f, Value(2));

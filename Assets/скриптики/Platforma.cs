@@ -1,7 +1,6 @@
 using System;
 using _4DOF;
 using UnityEngine;
-// Одна машина формирует один пакет для X-DOF на каждом шаге физики.
 [RequireComponent(typeof(Rigidbody), typeof(CollisionImpact))]
 public class Platforma : MonoBehaviour {
     private const float RockDuration = 0.75f;
